@@ -39,8 +39,7 @@ What the first slice is:
 
 ## Path to production (agreed 6 Dec)
 
-Web first, Forge right after; basics only. Remaining before a web release: a sandbox regression test in
-CI (step 2 below, Chromium first), a security review of `src/report-sdk/host/` and the mount path, a
+Web first, Forge right after; basics only. Remaining before a web release: a security review of `src/report-sdk/host/` and the mount path, a
 check on staging with a production build, a short user doc. **One release deploys web and Forge
 together** (`.github/workflows/deploy-prod.yaml`), which is why Forge shows a "not available yet"
 message. Forge then needs step 7 and decision 9.3 (the major version for `unsafe-inline`).
@@ -107,14 +106,15 @@ including a known-failing `stats-analyzer.test.ts` — another reason not to bui
 Each ends with a check that proves it.
 
 1. ✅ **Fix 3.1 (unsaved changes)** and 3.3 (Report ▾ menu) — done 6 Dec.
-2. **Playwright test in the repo** for the sandbox, replacing the session scripts: port
-   `spikes/web-sandbox/run-direct.mjs` / the attack list in `spikes/vibe-reports-forge/reports/attack*.html`.
-   Serve a page that imports `src/report-sdk/host/` (Vite), mount an attack report, assert: CSP
-   enforced, issues received, parent/storage/cookies blocked, RTC removed, nested frames stripped,
-   fetch/img blocked, blob/https self-navigation blocked — in Chromium, Firefox, WebKit. Read inside the
-   frame via its CDP target (see `scripts/custom-reports/inspect-report.mjs`) or have the report post
-   results to the parent on a test-only channel. Note: Playwright `waitForFunction` uses `eval` and
-   fails under CSP; poll with `page.evaluate`.
+2. ✅ **Sandbox regression test — done 6 Dec.** `npm run test:sandbox` (`playwright.sandbox.config.ts`,
+   `playwright/sandbox/`): a built harness page imports `src/report-sdk/host`, plants fake secrets and
+   mounts the attack suite (`reports/attack.html`) and five self-navigation reports; every request is
+   recorded, and any from the report frame, to another host, or carrying a secret fails. Two control
+   tests weaken the sandbox and must see escapes. Passes in Chromium, Firefox and WebKit; CI runs
+   Chromium (unit-test job). Checked it catches `allow-same-origin`, a missing prelude and a loosened
+   report CSP. Gotchas: don't use `routeWebSocket` (it patches `WebSocket` inside the frame under
+   test); the harness is served built (`vite preview`) because the dev client opens its own socket.
+   Add an attack there whenever the host gains a capability.
 3. **Two-way bridge** (handoff §10 step 2): host answers `getData { name: 'work' }`, `getContext`,
    `getIssues { jql, fields?, limit? }` with validation (port `validateRequest` from
    `spikes/vibe-reports-forge/static/src/sandbox.js`; reject unknown types/extra props with an error
