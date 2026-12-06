@@ -1,0 +1,51 @@
+/**
+ * Public types of the custom-report SDK (spec/045). Re-exported from the app's own pipeline so custom
+ * reports and built-in reports describe issues identically.
+ *
+ * Everything that crosses the bridge must survive `postMessage` (structured clone): plain JSON, no
+ * functions. That is why the context carries team *settings*, not a ready-made normalize config —
+ * the runtime rebuilds the config's functions inside the frame (`normalizeConfigFromContext`).
+ */
+import type { JiraIssue, RollupLevelAndCalculation } from '../jira/shared/types';
+import type { AllTeamData } from '../react/SettingsSidebar/components/TeamConfiguration/components/Teams/services/team-configuration/team-configuration/shared';
+
+export type { JiraIssue as RawIssue, RollupLevelAndCalculation } from '../jira/shared/types';
+export type { DerivedIssue } from '../jira/derived/derive';
+export type { NormalizeIssueConfig } from '../jira/normalized/normalize';
+export type { WithRollups } from '../jira/rolledup-and-rolledback/rollup-and-rollback';
+export type { WithRollupStatus } from '../jira/rolledup/work-status/work-status';
+export type { IssueOrRelease } from '../jira/rollup/rollup';
+export type { AllTeamData };
+
+/** Bumped only on a breaking change to the runtime or the bridge. */
+export const SDK_VERSION = '1';
+
+/**
+ * The bridge protocol version: in every host message, and (later) in a report's file declaration.
+ * A report with no file declaration speaks bridge 1 (the `issues` push), so keep supporting it.
+ */
+export const BRIDGE_VERSION = '1';
+
+/** The report's settings, from the host. Plain JSON. */
+export interface ReportContext {
+  /** Per-level rollup calculations, from the report's saved Timing settings. */
+  rollupLevels: RollupLevelAndCalculation[];
+  /** Team settings (fields, velocity, tracks …) as saved in the app. Absent → app defaults. */
+  teamData?: AllTeamData;
+  /** The Jira site's base URL, for issue links. */
+  baseUrl: string;
+  /** "Compare to" moment, ISO string. */
+  compareTo: string;
+  /** Date rounding for status comparisons: "day", "week", "month", "quarter", "halfQuarter". */
+  roundTo: string;
+}
+
+/** Requests a report may send. Anything else is refused by the host without touching Jira. */
+export type BridgeRequest =
+  | { type: 'getData'; name: string }
+  | { type: 'getContext' }
+  | { type: 'getIssues'; jql: string; fields?: string[]; limit?: number };
+
+export type BridgeReply =
+  | { id: string; ok: true; data: unknown }
+  | { id: string; ok: false; error: { message: string; status?: number } };

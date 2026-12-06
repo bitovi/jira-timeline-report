@@ -186,7 +186,7 @@ export class TimelineReportViewModel extends ObservableObject {
         when,
       );
 
-      const statuses = calculateReportStatuses(rolledUp, when);
+      const statuses = calculateReportStatuses(rolledUp, when, this.routeData.roundTo);
 
       if (logReportData()) {
         console.log('logReportData: rolledupAndRolledBackIssuesAndReleases', {
