@@ -23,6 +23,7 @@
     "test:watch": "vitest --exclude '**/playwright'",
     "test:e2e": "playwright test",
     "test:e2e:watch": "playwright test --ui",
+    "test:sandbox": "playwright test --config playwright.sandbox.config.ts",
     "typecheck": "tsc",
     "prepare": "husky || true",
     "create:atlassian-connect": "tsx ./scripts/atlassian-connect/index.ts",

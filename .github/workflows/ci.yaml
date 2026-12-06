@@ -20,6 +20,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm run test
+      # Custom-report sandbox (spec/045): real browser, no Jira. Firefox/WebKit run locally.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:sandbox -- --project=chromium
   e2e-test:
     name: Run E2E Tests
     runs-on: ubuntu-latest
