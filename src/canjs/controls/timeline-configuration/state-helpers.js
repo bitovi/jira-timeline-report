@@ -3,7 +3,7 @@ import { deriveIssue } from '../../../jira/derived/derive.ts';
 import { normalizeIssue } from '../../../jira/normalized/normalize.ts';
 
 import { getServerInfo, getRawIssues } from '../../../stateful-data/jira-data-requests.js';
-import { getVelocityDefault, getParallelWorkLimitDefault } from '../../../jira/normalized/defaults.ts';
+import { withServerDefaults } from '../../../jira/normalized/with-server-defaults.ts';
 
 const typesToHierarchyLevel = { Epic: 1, Story: 0, Initiative: 2 };
 export function csvToRawIssues(csvIssues) {
@@ -83,49 +83,8 @@ export function serverInfoPromise({ jiraHelpers, isLoggedIn }) {
   return getServerInfo({ jiraHelpers, isLoggedIn: resolve(isLoggedIn) });
 }
 
-/**
- * Layers the server-derived defaults onto team settings: `getUrl` (which needs the site's
- * `baseUrl`) and the fallbacks to the default velocity and track count when a team has none.
- *
- * Applied on the read side — by `derivedIssuesRequestData` and route-data's `normalizeConfiguration`
- * — never by whoever writes `normalizeOptions`. A Teams save and a what-if capacity override both
- * write raw team settings, and when this used to be applied only on the initial load, a save
- * silently dropped `getUrl` and every work-item link became `javascript://`.
- */
-export function withServerDefaults(serverInfo, normalizeOptions) {
-  const { getVelocity, getParallelWorkLimit, ...otherNormalizeParams } = normalizeOptions ?? {};
-  return {
-    getUrl({ key }) {
-      return serverInfo.baseUrl + '/browse/' + key;
-    },
-    getVelocity(team, config) {
-      const methodsToTry = [getVelocity, getVelocityDefault];
-      for (let method of methodsToTry) {
-        let value;
-        if (method) {
-          value = method(team, config);
-        }
-        if (value != null) {
-          return value;
-        }
-      }
-    },
-    getParallelWorkLimit(team, config) {
-      const methodsToTry = [getParallelWorkLimit, getParallelWorkLimitDefault];
-      for (let method of methodsToTry) {
-        let value;
-        if (method) {
-          value = method(team, config);
-        }
-
-        if (value != null) {
-          return value;
-        }
-      }
-    },
-    ...otherNormalizeParams,
-  };
-}
+// Moved to src/jira so the custom-report SDK can use it; re-exported for existing callers.
+export { withServerDefaults };
 
 export function configurationPromise({ serverInfoPromise, normalizeObservable }) {
   // we will give pending until we have both promises

@@ -8,7 +8,7 @@ type RoundStrategy = { start: DateRounder; end: DateRounder };
 const roundStrategies = roundDate as Record<string, RoundStrategy>;
 
 // Pure rounding wrappers over the `roundDate` table (src/utils/date/round.js). `roundTo` is a
-// PARAM — never read `routeData.roundTo` via `roundDateByRoundToParam`. Unknown keys fall back
+// PARAM — never read `routeData.roundTo` from inside rounding code. Unknown keys fall back
 // to `day` (identity), matching the scatter rewrite's `roundAndShiftDueDate` fallback. NOTE: no
 // `oneDayLater` shift here (that is scatter-only); the Gantt's "+ DAY_MS" lives in the width calc.
 const roundDownStart = (d: Date, roundTo: string): Date =>

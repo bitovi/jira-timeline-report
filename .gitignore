@@ -19,6 +19,7 @@ public/atlassian-connect.json
 /dist/
 # Forge build output — uploaded wholesale by `forge deploy` (manifest.yml `resources.path`).
 /dist-forge/
+/dist-report-sdk/
 # Compiled Tailwind for the Forge entry. Written by `build:css:forge`, bundled by Vite from
 # inside the Forge Vite root, so it has to live in the source tree.
 /forge/production.css

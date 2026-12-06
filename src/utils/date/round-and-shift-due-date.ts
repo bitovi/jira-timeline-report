@@ -11,10 +11,9 @@ const roundStrategies = roundDate as Record<string, RoundStrategy>;
  * Due dates are displayed as "due at end of day", so after rounding we add one calendar
  * day via {@link oneDayLater} (which uses `setDate`, avoiding DST drift).
  *
- * Composes the low-level {@link roundDate} table (keyed by strategy string) — NOT
- * `roundDateByRoundToParam`, which reads the global `routeData.roundTo` and is not keyed by
- * a string. Passing `roundTo` in as a parameter keeps this function pure. Unknown keys fall
- * back to `day` (identity rounding).
+ * Composes the low-level {@link roundDate} table (keyed by strategy string). Passing `roundTo`
+ * in as a parameter, rather than reading the global `routeData.roundTo`, keeps this function
+ * pure. Unknown keys fall back to `day` (identity rounding).
  */
 export const roundAndShiftDueDate = (dueDate: Date, roundTo: string): Date => {
   const rounder = roundStrategies[roundTo]?.end ?? roundStrategies.day.end;
