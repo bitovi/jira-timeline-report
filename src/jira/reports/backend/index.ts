@@ -120,5 +120,6 @@ export const getReportsBackend = (storage: AppStorage): ReportsBackend => {
     remove: async (report, allReports) => (await current()).remove(report, allReports),
     writeMigrated: async (migrated, allReports) => (await current()).writeMigrated(migrated, allReports),
     canWrite: async () => (await current()).canWrite(),
+    workItemKey: async (reportId) => (await current()).workItemKey?.(reportId),
   };
 };

@@ -13,6 +13,9 @@ interface ReportControlProps {
   openModal?: () => void;
   resetChanges?: () => void;
   detachReport?: () => void;
+  /** Offer "Copy report" / "Save new report". */
+  canCopy?: boolean;
+  canDetach?: boolean;
 }
 
 const ReportControls: FC<ReportControlProps> = ({
@@ -22,8 +25,13 @@ const ReportControls: FC<ReportControlProps> = ({
   openModal,
   resetChanges,
   detachReport,
+  canCopy = true,
+  canDetach = true,
 }) => {
   if (!hasSelectedReport) return;
+
+  // With no edits, Copy and Detach are the only items; a menu without them would open empty.
+  if (!isDirty && !canCopy && !canDetach) return;
 
   /**
    * One menu holding every action for the open report, rather than a different control per state.
@@ -57,13 +65,15 @@ const ReportControls: FC<ReportControlProps> = ({
       {/* Same action — `openModal` — under two names, because only one of them is honest. With no
           edits the new report really is a copy of the open one; with edits it is the settings on
           screen, which the original doesn't have. */}
-      <DropdownItem
-        onClick={() => {
-          openModal?.();
-        }}
-      >
-        {isDirty ? 'Save new report' : 'Copy report'}
-      </DropdownItem>
+      {canCopy ? (
+        <DropdownItem
+          onClick={() => {
+            openModal?.();
+          }}
+        >
+          {isDirty ? 'Save new report' : 'Copy report'}
+        </DropdownItem>
+      ) : null}
       {isDirty ? (
         <DropdownItem
           onClick={() => {
@@ -75,13 +85,15 @@ const ReportControls: FC<ReportControlProps> = ({
       ) : null}
       {/* Offered in both states, unlike the two above: detaching is about the *link* to the saved
           report, which is there whether or not the settings have been edited. */}
-      <DropdownItem
-        onClick={() => {
-          detachReport?.();
-        }}
-      >
-        Detach
-      </DropdownItem>
+      {canDetach ? (
+        <DropdownItem
+          onClick={() => {
+            detachReport?.();
+          }}
+        >
+          Detach
+        </DropdownItem>
+      ) : null}
     </DropdownMenu>
   );
 };

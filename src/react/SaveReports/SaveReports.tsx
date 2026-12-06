@@ -207,8 +207,12 @@ const SaveReport: FC<SaveReportProps> = ({ queryParamObservable, onViewReportsBu
             (fullscreen mode / printing) so only the report name (above) and the fullscreen
             toggle (below) remain. */}
         <div className="contents report-chrome-hidden">
+          {/* A custom report (spec/045) can save or reset its Sources, but not be copied (the copy
+              wouldn't carry its `report.html` attachment) or detached (it needs the id to find the file). */}
           <ReportControls
             hasSelectedReport={!!selectedReport}
+            canCopy={primaryReportType !== 'custom'}
+            canDetach={primaryReportType !== 'custom'}
             isDirty={isDirty}
             updateSelectedReport={updateSelectedReport}
             openModal={openModal}

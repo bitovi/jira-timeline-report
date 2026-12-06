@@ -45,6 +45,9 @@ import { CapacityOverrideApplier } from './components/CapacityOverrideApplier';
 // Reports that own their own data instead of consuming the shell's single JQL-driven request.
 const SELF_MANAGED_REPORT_TYPES = new Set(['report-of-reports']);
 
+// Reports that read every loaded issue, not the "Report on" primaries, so zero primaries isn't empty.
+const REPORT_TYPES_IGNORING_PRIMARY_ISSUES = new Set(['custom']);
+
 // Reports that fill the viewport and scroll internally, instead of growing the page. Opt-in: every
 // other report assumes `.fullish-vh` is the scroll container (print.css un-clamps it), so clamping
 // the report block globally would regress them. The Table scrolls inside its own bordered wrapper so
@@ -334,6 +337,7 @@ export const TimelineReport: FC<TimelineReportProps> = ({
               primaryIssueType={primaryIssueType}
               primaryIssuesCount={reportIssueCount}
               selfManagesData={selfManagesData}
+              ignoresPrimaryIssues={REPORT_TYPES_IGNORING_PRIMARY_ISSUES.has(primaryReportType)}
               unsupportedReportType={deadReportType}
               fillsHeight={fillsHeight}
               home={

@@ -13,6 +13,11 @@ async function fetchJSON(url, options) {
   return fetch(url, options).then(responseToJSON);
 }
 
+// Errors are still JSON, so a failed text request rejects exactly like a JSON one.
+async function fetchText(url, options) {
+  return fetch(url, options).then((response) => (response.ok ? response.text() : responseToJSON(response)));
+}
+
 let refreshPromise = null;
 
 function getOrStartRefresh(config) {
@@ -66,7 +71,10 @@ export function getHostedRequestHelper(config) {
           fetchOptions.body = options.body;
         }
 
-        const result = await fetchJSON(requestUrl, fetchOptions);
+        const result =
+          options.responseType === 'text'
+            ? await fetchText(requestUrl, fetchOptions)
+            : await fetchJSON(requestUrl, fetchOptions);
         resolve(result);
       } catch (ex) {
         reject(ex);
