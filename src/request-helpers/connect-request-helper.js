@@ -66,7 +66,7 @@ export function getConnectRequestHelper() {
             throw toError(requestUrl, error);
           }
 
-          result = JSON.parse(response.body);
+          result = options.responseType === 'text' ? response.body : JSON.parse(response.body);
         }
         resolve(result);
       } catch (ex) {

@@ -79,6 +79,15 @@ export const reports: Report[] = [
     featureFlag: 'reportOfReports',
     onByDefault: false,
   },
+  // spec/045-vibe-coded-reports: runs the `report.html` attached to the saved report's work item, in
+  // a sandbox, and sends it the raw issues the report's Sources load.
+  {
+    key: 'custom',
+    name: 'Custom',
+    featureSubtitle: "Run the report.html attached to the saved report's work item",
+    featureFlag: 'customReport',
+    onByDefault: false,
+  },
 ] as const;
 
 export type ReportKeys = (typeof reports)[number]['key'];

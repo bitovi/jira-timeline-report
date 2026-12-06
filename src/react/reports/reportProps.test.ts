@@ -67,6 +67,9 @@ const SHELL_PROP_KEYS_ADDED_SINCE = [
   // 2026-11-05 — the Table's Rolled-up Start/Due Date follow every level's Timing Calculation.
   // spec/044-planning-health-mvp open question 1.
   'issueTimingCalculationsObs',
+  // 2026-12-05 — Custom (sandboxed report.html) report type. spec/045-vibe-coded-reports.
+  'rawIssuesRequestDataObs',
+  'savedReportIdObs',
 ];
 
 // A stand-in for routeData / ChildReportConfig — propsFor only ever reads named properties off it.

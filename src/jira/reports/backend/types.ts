@@ -42,4 +42,11 @@ export type ReportsBackend = {
    * install doesn't log an error over a write nothing was waiting on.
    */
   canWrite(): Promise<boolean>;
+
+  /**
+   * The Jira work item that stores `reportId`, or `undefined` when there is none. Only the space
+   * backend has one work item per report; the legacy backend leaves this out. Custom reports
+   * (spec/045) read their `report.html` attachment from that work item.
+   */
+  workItemKey?(reportId: string): Promise<string | undefined>;
 };

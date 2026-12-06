@@ -294,6 +294,16 @@ describe('the reports space backend', () => {
     expect(jira.editJiraIssueWithNamedFields.mock.calls[0][0]).toBe('STATREPS-2');
   });
 
+  it('finds the work item a report lives in, listing the space only once', async () => {
+    const jira = makeJira([issueFor('STATREPS-1', gantt), issueFor('STATREPS-2', table)]);
+    const backend = createSpaceReportsBackend(jira, config);
+
+    expect(await backend.workItemKey?.('table')).toBe('STATREPS-2');
+    expect(await backend.workItemKey?.('gantt')).toBe('STATREPS-1');
+    expect(await backend.workItemKey?.('missing')).toBeUndefined();
+    expect(jira.fetchAllJiraIssuesWithJQL).toHaveBeenCalledTimes(1);
+  });
+
   it('escapes a space key so it cannot break out of the JQL string', async () => {
     const jira = makeJira();
 

@@ -61,6 +61,10 @@ export const propsFor = (vm: any, config: any) => ({
   tableFieldAxisObs: value.bind(config, 'tableFieldAxis'),
   tableShowRowTotalsObs: value.bind(config, 'tableShowRowTotals'),
   tableShowColTotalsObs: value.bind(config, 'tableShowColTotals'),
+  // Custom reports — spec/045-vibe-coded-reports. They get the raw issues the Sources load (not the
+  // vm's derived ones) and read their `report.html` from the open saved report's work item.
+  rawIssuesRequestDataObs: value.from(config, 'rawIssuesRequestData'),
+  savedReportIdObs: value.from(config, 'report'),
 });
 
 // The key set this produces is pinned by `reportProps.test.ts`. The expected list lives in the test
