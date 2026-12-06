@@ -22,6 +22,11 @@ untrusted code, and nothing else matters.
 
 ## Trust model (decided 27 Nov)
 
+> **Superseded in part (5 Dec).** The sandbox-as-control part stands. Publisher pinning below was
+> dropped: the newest `report.html` runs, with no publish click, and what to load lives in the report's
+> saved settings (`customReport`). See [Decided (29 Nov)](#decided-29-nov) and
+> [Decided (5 Dec)](#decided-5-dec). The accepted risk below now applies to Create Attachments.
+
 The **sandbox is the security control**: report code cannot act as the user, write to Jira, read
 tokens or cookies, or send data off the page (S1, S2), and it runs as the viewer, so it only shows
 data the viewer could already see. Approval is defence in depth, not the main control.
@@ -281,6 +286,9 @@ assets; dev-loop steps an agent needs.
 
 ### S9 — Web sandbox origin
 
+> **Not used (5 Dec).** The web app mounts reports without a loader (option F, S9b). Kept as the
+> record of the loader design, which still passes if a separate origin is wanted later.
+
 The hosted web app differs from Forge in two ways that matter: the page holding the report frame
 keeps the user's Jira **access and refresh tokens** in `localStorage`
 ([storage.ts](../../src/jira-oidc-helpers/storage.ts)), and it sends **no CSP**. In Forge, the report
@@ -323,9 +331,43 @@ domain needs.
   attachment on the report's work item and the pin is stored with that report. Legacy single-blob sites
   don't get custom reports.
 
+## Decided (29 Nov)
+
+- **npm-built bundles are the main path.** Reports are built locally from our template, import our SDK
+  package (bridge client, roll-up pipeline, types) and bundle it into one `report.html`. The
+  host-injected runtime (`sdk.provide: "host"`) is the exception, for hand-written reports.
+- **The work item says what to load; the file says how to run it.** The report's saved settings —
+  the one JSON code block already in its work item's description — hold the Sources (`queryParams`)
+  and a new `customReport.fields` list of extra fields, so the host can load data before the bundle
+  downloads. It is one more field on `Report`, so app saves keep it and people can see it in Jira; the
+  agent sets it at upload. (Considered and dropped: an issue entity property — works, Atlassian's MCP
+  can set one, but hidden; a second code block — two writers on one field.) Only build-time facts stay
+  in the file (bridge version, SDK mode).
+- **The bridge protocol is the versioned contract.** Reports freeze the roll-up code they were built
+  with; the message formats must stay backward compatible, and the file declares which bridge version
+  it speaks.
+
+Contracts and build order: [handoff.md](./handoff.md) §3, §5, §10.
+
+## Decided (5 Dec)
+
+- **Newest `report.html` runs; no pin, no publish click.** The host runs the newest attachment on the
+  report's work item named exactly `report.html`; other names never run (drafts). Publishing is gated
+  by Create Attachments on the Reports project; viewers see "Uploaded by X on date". Dropped: publisher
+  pin (app button or agent-written). Optional admin approval (KVS hash) still fits on top.
+- **Web: no loader (option F).** The web app mounts the `srcdoc` report frame directly, as Forge does,
+  and the app page gets the CSP `frame-src 'none'` (S9b). No sandbox host, no relay. Accepted risk: if
+  a browser bug drops the iframe sandbox, report code gets the app's origin, which holds the Jira
+  tokens. Before shipping, confirm the logged-in app and its marketing tags create no frames (ship the
+  policy as `Content-Security-Policy-Report-Only` first). Never allow third-party hosts in `frame-src`.
+
 ## Open decisions
 
-### Web sandbox host
+None left in this spec; product and packaging decisions are in [handoff.md](./handoff.md) §9.
+
+### Web sandbox host (decided 5 Dec: F)
+
+Kept as the record of what was considered.
 
 The web app is served from one CloudFront distribution under two hosts, `statusreports.bitovi.com` and
 `status-reports.bitovi.tools` (staging: `statusreports-staging.bitovi.com`,
@@ -339,35 +381,44 @@ The web app is served from one CloudFront distribution under two hosts, `statusr
 | C. Cross-pick                                             | `report-sandbox.bitovi.com` and `report-sandbox.bitovi.tools`; the app uses the one on the other domain | ✅                                        | Two aliases; app picks the loader by its own host                                                          | Two loader hosts; unusual                                                                                  |
 | D. New domain                                             | e.g. `bitovi-reports.net`                                                                               | ✅                                        | Register domain, DNS zone, certificate                                                                     | One more domain to own                                                                                     |
 | E. Plain subdomain                                        | `report-sandbox.bitovi.com` only                                                                        | ❌ for `.com` users                       | Least                                                                                                      | Loses process and cookie separation; still blocks every tested attack                                      |
+| F. No loader (5 Dec)                                      | none: mount `srcdoc` in the app, as in Forge; app page gets CSP `frame-src 'none'`                      | ❌ (report's parent is the token page)    | One `<meta>` tag or response header; no host, no relay                                                     | If a browser bug drops the sandbox, report code gets the app's origin. Passes every tested attack (S9b)    |
+
+**Why a loader at all:** only the CSP of the page _containing_ the report frame (`frame-src` without
+`blob:`) stops the report navigating itself to a `blob:` document with fresh WebRTC APIs (S1). The web
+app sends no CSP today. S9b shows that giving the app page `frame-src 'none'` closes that hole without
+a loader, in Chromium, Firefox and WebKit. Options A–E add defence against browser bugs on top.
 
 ## Security assertions
 
-| Assertion                                                                | Proved by |
-| ------------------------------------------------------------------------ | --------- |
-| Report frame has an opaque origin (no `allow-same-origin`)               | S1, S6    |
-| Report frame cannot reach the network                                    | S1, S6    |
-| Report frame cannot reach the Forge bridge, tokens, storage, cookies     | S1, S6    |
-| Only allowlisted, schema-valid, read-only requests are answered          | S2        |
-| Data returned is limited to the viewer's Jira permissions                | S2        |
-| Only the pinned bundle runs, and only if its bytes match the pinned hash | S4        |
-| With admin approval on, the pin cannot be changed from Jira at all       | S4        |
-| On web, the report frame is on a different site from the token holder    | S9        |
-| Publishing never needs a long-lived secret or a public, open URL         | S5        |
+| Assertion                                                                                                         | Proved by |
+| ----------------------------------------------------------------------------------------------------------------- | --------- |
+| Report frame has an opaque origin (no `allow-same-origin`)                                                        | S1, S6    |
+| Report frame cannot reach the network                                                                             | S1, S6    |
+| Report frame cannot reach the Forge bridge, tokens, storage, cookies                                              | S1, S6    |
+| Only allowlisted, schema-valid, read-only requests are answered                                                   | S2        |
+| Data returned is limited to the viewer's Jira permissions                                                         | S2        |
+| If a hash is pinned or approved, only a bundle whose bytes match it runs (applies only if publishing keeps a pin) | S4        |
+| With admin approval on, the approved hash cannot be changed from Jira at all                                      | S4        |
+| ~~On web, the report frame is on a different site from the token holder~~ (dropped with option F; S9 showed it)   | S9        |
+| On web, the report frame cannot navigate itself to a URL or `blob:` document (app or loader `frame-src`)          | S9, S9b   |
+| Publishing never needs a long-lived secret or a public, open URL                                                  | S5        |
 
 ## Results log
 
-| Spike | Date        | Result                                      | Findings                                                                                                                                                                                                                                                                                                                                                        | Link                                                                                                                          |
-| ----- | ----------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| S1    | 26 Nov 2026 | Pass                                        | `srcdoc` works, `blob:` frames don't (Forge `frame-src`). 33/33 escape attempts blocked; origin `"null"`. Needs `content.scripts: unsafe-inline` (loosens host too); still Runs on Atlassian. WebRTC bypasses CSP: mitigated by an injected prelude.                                                                                                            | [findings](../../spikes/vibe-reports-forge/findings/README.md#s1--nested-sandbox-pass)                                        |
-| S2    | 26 Nov 2026 | Pass (restricted-user check pending)        | All allowlist/source checks pass. Forge rejects unbounded JQL. 1,000 issues: 4 s / 1.7 MB, all Jira paging; `postMessage` under 4 ms, so no chunking needed.                                                                                                                                                                                                    | [findings](../../spikes/vibe-reports-forge/findings/README.md#s2--bridge-and-allowlist-pass-restricted-user-check-pending)    |
-| S4    | 27 Nov 2026 | Pass                                        | `requestJira` reads attachment content fine (no redirect problem). KVS hash can't be changed from the Description. 100 MB fetched, hashed and rendered in 13 s; 10 MB in about 1 s. Site limit 1 GiB.                                                                                                                                                           | [findings](../../spikes/vibe-reports-forge/findings/README.md#s4--bundle-storage-and-hash-check-pass)                         |
-| S5a   | 27 Nov 2026 | Pass in Claude Code; fail in GitHub Copilot | Two-phase upload: local `curl` to Media, bytes never go through the model. Copilot masks the upload token (atlassian/atlassian-mcp-server#233). Claude Desktop has no shell.                                                                                                                                                                                    | [findings](../../spikes/vibe-reports-forge/findings/README.md#s5a--atlassians-mcp-pass-in-claude-code-fail-in-github-copilot) |
-| S5b   |             | Not run                                     | Would cover Copilot and Claude Desktop.                                                                                                                                                                                                                                                                                                                         |                                                                                                                               |
-| S5c   |             | Not run                                     |                                                                                                                                                                                                                                                                                                                                                                 |                                                                                                                               |
-| S6    |             | Not run                                     |                                                                                                                                                                                                                                                                                                                                                                 |                                                                                                                               |
-| S7    |             | Not run                                     |                                                                                                                                                                                                                                                                                                                                                                 |                                                                                                                               |
-| S8    | 27 Nov 2026 | Pass (local, real Forge CSP replayed)       | Vite + TS + React + Recharts builds to one 645 KB `report.html` (192 KB gzip); runs in the sandbox with 0 CSP violations using the host-injected SDK (101 KB) and rolls up in the frame. `tsc` against `src/jira` types catches mistakes; `npm run dev` previews from sample data.                                                                              | [findings](../../spikes/vibe-reports-forge/findings/README.md#s8--npm-authoring-template-pass-local)                          |
-| S9    | 27 Nov 2026 | Pass (local, Chromium)                      | App on `localhost` (no CSP, tokens in `localStorage`) → loader on `127.0.0.1` with our CSP header → `srcdoc` report. 35/35 attacks blocked incl. reading the app's token; self-navigation to external and `blob:` blocked by the loader's `frame-src 'none'` (WebRTC bypass closed); 12/12 allowlist tests through the relay; loader refuses non-app embedders. | [findings](../../spikes/vibe-reports-forge/findings/README.md#s9--web-sandbox-origin-pass-local)                              |
+| Spike     | Date        | Result                                      | Findings                                                                                                                                                                                                                                                                                                                                                        | Link                                                                                                                          |
+| --------- | ----------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| S1        | 26 Nov 2026 | Pass                                        | `srcdoc` works, `blob:` frames don't (Forge `frame-src`). 33/33 escape attempts blocked; origin `"null"`. Needs `content.scripts: unsafe-inline` (loosens host too); still Runs on Atlassian. WebRTC bypasses CSP: mitigated by an injected prelude.                                                                                                            | [findings](../../spikes/vibe-reports-forge/findings/README.md#s1--nested-sandbox-pass)                                        |
+| S2        | 26 Nov 2026 | Pass (restricted-user check pending)        | All allowlist/source checks pass. Forge rejects unbounded JQL. 1,000 issues: 4 s / 1.7 MB, all Jira paging; `postMessage` under 4 ms, so no chunking needed.                                                                                                                                                                                                    | [findings](../../spikes/vibe-reports-forge/findings/README.md#s2--bridge-and-allowlist-pass-restricted-user-check-pending)    |
+| S4        | 27 Nov 2026 | Pass                                        | `requestJira` reads attachment content fine (no redirect problem). KVS hash can't be changed from the Description. 100 MB fetched, hashed and rendered in 13 s; 10 MB in about 1 s. Site limit 1 GiB.                                                                                                                                                           | [findings](../../spikes/vibe-reports-forge/findings/README.md#s4--bundle-storage-and-hash-check-pass)                         |
+| S5a       | 27 Nov 2026 | Pass in Claude Code; fail in GitHub Copilot | Two-phase upload: local `curl` to Media, bytes never go through the model. Copilot masks the upload token (atlassian/atlassian-mcp-server#233). Claude Desktop has no shell.                                                                                                                                                                                    | [findings](../../spikes/vibe-reports-forge/findings/README.md#s5a--atlassians-mcp-pass-in-claude-code-fail-in-github-copilot) |
+| S5b       |             | Not run                                     | Would cover Copilot and Claude Desktop.                                                                                                                                                                                                                                                                                                                         |                                                                                                                               |
+| S5c       |             | Not run                                     |                                                                                                                                                                                                                                                                                                                                                                 |                                                                                                                               |
+| S6        |             | Not run                                     |                                                                                                                                                                                                                                                                                                                                                                 |                                                                                                                               |
+| S7        |             | Not run                                     |                                                                                                                                                                                                                                                                                                                                                                 |                                                                                                                               |
+| S8        | 27 Nov 2026 | Pass (local, real Forge CSP replayed)       | Vite + TS + React + Recharts builds to one 645 KB `report.html` (192 KB gzip); runs in the sandbox with 0 CSP violations using the host-injected SDK (101 KB) and rolls up in the frame. `tsc` against `src/jira` types catches mistakes; `npm run dev` previews from sample data.                                                                              | [findings](../../spikes/vibe-reports-forge/findings/README.md#s8--npm-authoring-template-pass-local)                          |
+| S9        | 27 Nov 2026 | Pass (local; Chromium, Firefox, WebKit)     | App on `localhost` (no CSP, tokens in `localStorage`) → loader on `127.0.0.1` with our CSP header → `srcdoc` report. 35/35 attacks blocked incl. reading the app's token; self-navigation to external and `blob:` blocked by the loader's `frame-src 'none'` (WebRTC bypass closed); 12/12 allowlist tests through the relay; loader refuses non-app embedders. | [findings](../../spikes/vibe-reports-forge/findings/README.md#s9--web-sandbox-origin-pass-local)                              |
+| X-browser | 28 Nov 2026 | Pass (local; Firefox, WebKit)               | S1/S2/S4 under the replayed Forge CSP and S9 through the web loader pass in Firefox and WebKit as in Chromium: 35/35 blocked, 12/12 allowlist, no egress. WebKit no-ops `document.cookie` instead of throwing; Firefox/WebKit keep the frame's document on blocked self-navigation (no second `load`). Playwright builds, not shipping Safari/Firefox.          | [findings](../../spikes/vibe-reports-forge/findings/README.md#cross-browser--firefox-and-webkit-pass-local)                   |
+| S9b       | 5 Dec 2026  | Pass (local; Chromium, Firefox, WebKit)     | No loader (option F): report `srcdoc` mounted directly in the token-holding app, whose only CSP is `frame-src 'none'` (meta or header). 35/35 blocked incl. the app's token; external and `blob:` self-navigation refused (WebRTC bypass closed); 12/12 allowlist; no egress. Control run without the CSP reproduces both bypasses.                             | [findings](../../spikes/vibe-reports-forge/findings/README.md#s9b--web-without-a-loader-option-f-pass-local)                  |
 
 ## Deferred
 

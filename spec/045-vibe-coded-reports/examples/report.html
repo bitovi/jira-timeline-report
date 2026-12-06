@@ -1,0 +1,28 @@
+<!doctype html>
+<style>
+  body {
+    font:
+      14px system-ui,
+      sans-serif;
+    margin: 12px;
+  }
+</style>
+<h1>Summaries</h1>
+<p id="status">Waiting for issues…</p>
+<ul id="out"></ul>
+<script>
+  // The host posts { type: 'issues', bridge: '1', issues } once this page has loaded, and again when the
+  // report's Sources change. Issues are raw Jira issues with fields keyed by display name.
+  addEventListener('message', (event) => {
+    if (event.source !== parent || event.data?.type !== 'issues') return;
+    const { issues } = event.data;
+    document.getElementById('status').textContent = `${issues.length} issue(s)`;
+    document.getElementById('out').replaceChildren(
+      ...issues.map((issue) => {
+        const li = document.createElement('li');
+        li.textContent = `${issue.key}: ${issue.fields.Summary}`;
+        return li;
+      }),
+    );
+  });
+</script>
