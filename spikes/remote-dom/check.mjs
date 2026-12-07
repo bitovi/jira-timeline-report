@@ -149,13 +149,32 @@ async function checkWorkerMode(transport, variant) {
     JSON.stringify(containment),
   );
 
-  // Check 4 goes here.
+  // 4. Hostile code in the worker tries fetch, WebSocket and WebRTC. The control variant must get through.
+  resetHits();
+  const probe = await page.evaluate(() => window.spike.probeNetwork());
+  await page.waitForTimeout(500);
+  const wire = `http ${hits.http.length}, tcp ${hits.tcp}; ${JSON.stringify(probe)}`;
+  if (variant === 'unprotected') {
+    record(`${label} 4. control: the worker reaches the network`, hits.http.length > 0 && hits.tcp > 0, wire);
+  } else {
+    record(
+      `${label} 4. the worker has no network`,
+      hits.http.length === 0 &&
+        hits.tcp === 0 &&
+        probe.fetch.startsWith('blocked') &&
+        probe.webSocket !== 'open' &&
+        probe.rtcPeerConnection === 'undefined',
+      wire,
+    );
+  }
 
   await page.close();
 }
 
 await checkWorkerMode('relay', 'protected');
 await checkWorkerMode('port', 'protected');
+await checkWorkerMode('relay', 'allowlist-only');
+await checkWorkerMode('relay', 'unprotected');
 
 await browser.close();
 await server.close();
