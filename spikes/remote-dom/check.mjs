@@ -176,6 +176,21 @@ await checkWorkerMode('port', 'protected');
 await checkWorkerMode('relay', 'allowlist-only');
 await checkWorkerMode('relay', 'unprotected');
 
+// 5. Today's mode, through the same frame page: report.html runs and draws in a srcdoc frame inside it.
+{
+  const { page, status, error } = await openHost('mode=iframe&frame=protected');
+  const report = page.frameLocator('iframe').frameLocator('iframe[title="Custom report"]');
+  const shown = await report
+    .getByText('3 issue(s)')
+    .waitFor({ timeout: 10_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  record('[iframe, protected] 5. iframe mode renders example report.html', status === 'ready' && shown, error ?? '');
+  await page.close();
+}
+
 await browser.close();
 await server.close();
 exfilHttp.close();
