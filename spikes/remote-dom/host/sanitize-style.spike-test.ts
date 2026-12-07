@@ -42,4 +42,27 @@ describe('sanitizeStyle', () => {
     expect(sanitizeStyle('x$y: 1; color; : red; margin: 0', warn)).toEqual({ margin: '0' });
     expect(warn).toHaveBeenCalledTimes(3);
   });
+
+  it('allows only plain position keywords, so var() and comments cannot produce fixed', () => {
+    const warn = vi.fn();
+    expect(sanitizeStyle('position: var(--x, fixed)', warn)).toEqual({});
+    expect(sanitizeStyle('--p: fixed; position: var(--p)', warn)).toEqual({ '--p': 'fixed' });
+    expect(sanitizeStyle('position: /**/fixed', warn)).toEqual({});
+    expect(sanitizeStyle('position: STICKY', warn)).toEqual({ position: 'STICKY' });
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  it('drops comments in any value', () => {
+    const warn = vi.fn();
+    expect(sanitizeStyle('color: r/**/ed', warn)).toEqual({});
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('drops names that are style-object members rather than CSS properties', () => {
+    const warn = vi.fn();
+    expect(sanitizeStyle('css-text: position:fixed; set-property: x; length: 1; color: red', warn)).toEqual({
+      color: 'red',
+    });
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
 });
