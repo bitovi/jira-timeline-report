@@ -53,6 +53,8 @@ and the CSP don't stop it. Reproduced in `spikes/connection-allowlist/opener.mjs
 - `Cross-Origin-Opener-Policy: same-origin` on the app cuts those handles. It must be a response header from
   CloudFront ([../cdn-response-headers.md](../cdn-response-headers.md)); **not built yet**, and neither is the
   app-side check that refuses iframe reports without it.
+- The WebRTC probe that runs before every report (`mountReport` + `server/report-frame.js`) checks
+  `Connection-Allowlist`, not COOP. COOP doesn't affect WebRTC, and a page with no COOP passes the probe.
 - The report author, not the viewer, picks the report type. So while `custom-iframe` can run at all, every
   viewer on the site depends on COOP.
 - A worker isn't a window, so `frames[]` can't reach it. `custom-remote-dom-worker` needs no COOP, and can
