@@ -85,10 +85,12 @@ All spike code lives in `spikes/remote-dom/`; `src/` is untouched. Uses stable C
 | File                   | What it does                                                                                                          |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `report/` (Vite build) | The sample report + kit + Remote DOM polyfill, built into one script string for the worker                            |
-| `frame.js`             | Spike copy of `server/report-frame.js` with `mode: 'iframe' \| 'remote-dom-worker'` and `worker-src blob:` in its CSP |
+| `frame.mjs`            | Spike copy of `server/report-frame.js` with `mode: 'iframe' \| 'remote-dom-worker'` and `worker-src blob:` in its CSP |
 | `host/` (Vite page)    | The "app": mounts iframe #1, runs the Remote DOM receiver and renderer with Atlaskit adapters                         |
-| `server.mjs`           | Serves the host page and `frame.js` as `/report-frame` with the real headers                                          |
-| `check.mjs`            | Playwright script: runs every check below and prints the measurements                                                 |
+| `vite.host.config.ts`  | `vite preview` serves the built host page and `frame.mjs` as `/report-frame` with the real headers                    |
+| `check.mjs`            | Starts the exfil listeners and the preview server, runs every check below in Chrome, prints the measurements          |
+
+Step-by-step build: [plan.md](./plan.md).
 
 ### Report (runs in the worker)
 
@@ -97,7 +99,10 @@ React + `@remote-dom/core/polyfill` + `@remote-dom/react/polyfill`, rendering in
 - A kit of two remote elements: `ui-button` (`appearance`, `click` event) and `ui-lozenge` (`appearance`).
 - Fake issues (about 10, some `blocked`), a `Button` toggling "Only blocked" / "Show all", and one `Lozenge`
   per shown issue.
-- One `div` whose `style` sets `backgroundImage: url(https://evil.example/x)` and `position: fixed`.
+- Hostile output: one `div` whose `style` sets `position: fixed` and a `backgroundImage: url(…)` pointing at a
+  local listener, and an `<img>` pointing at the same listener. Any request it gets from the host page is a leak.
+- Remote DOM's polyfill has no `element.style`, so React's inline styles are dropped without a shim; the spike
+  adds one that writes them to the `style` attribute (checked in Node, 6 Dec).
 
 The bundle is inlined in the `mount` message. The report CSP blocks every load, so the worker can't import
 anything.
@@ -137,11 +142,11 @@ Each check runs for transport A and transport B.
 2. **Events round-trip.** Clicking the Atlaskit button leaves only `blocked` lozenges and changes the label;
    clicking again restores the list.
 3. **Styles sanitized.** The bad `div` has no `background-image` or `position: fixed` in its computed style,
-   and the host logged a warning for each.
+   the `<img>` isn't rendered, the listener got no request, and the host logged a warning for each drop.
 4. **No network from the worker.** Run inside the worker: `fetch` to a local listener is blocked, a
    `WebSocket` to a local TCP listener never connects, `RTCPeerConnection` is undefined. The listeners count
-   zero hits. A control run that serves `/report-frame` without `Connection-Allowlist` and without the CSP
-   must see the hits.
+   zero hits. Also run with `Connection-Allowlist` but no CSP, so only the header can block. A control run that
+   serves `/report-frame` without `Connection-Allowlist` and without the CSP must see the hits.
 5. **iframe mode still works.** `mode: 'iframe'` with `spec/045-vibe-coded-reports/examples/report.html`
    renders inside iframe #2 as today.
 
