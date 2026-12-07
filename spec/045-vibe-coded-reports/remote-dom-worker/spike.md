@@ -142,7 +142,9 @@ Each check runs for transport A and transport B.
 2. **Events round-trip.** Clicking the Atlaskit button leaves only `blocked` lozenges and changes the label;
    clicking again restores the list.
 3. **Styles sanitized.** The bad `div` has no `background-image` or `position: fixed` in its computed style,
-   the `<img>` isn't rendered, the listener got no request, and the host logged a warning for each drop.
+   the `<img>` isn't rendered, the listener got no request, and the host logged a warning for each drop. A
+   `var()` bypass of the filter is dropped too, and a `position: fixed` element planted in the report container
+   stays inside its box (`contain: paint`, the main defense; the filter is the backup).
 4. **No network from the worker.** Run inside the worker: `fetch` to a local listener is blocked, a
    `WebSocket` to a local TCP listener never connects, `RTCPeerConnection` is undefined. The listeners count
    zero hits. Also run with `Connection-Allowlist` but no CSP, so only the header can block. A control run that

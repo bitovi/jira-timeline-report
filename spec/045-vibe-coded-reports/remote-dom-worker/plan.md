@@ -335,6 +335,29 @@ describe('sanitizeStyle', () => {
     expect(sanitizeStyle('x$y: 1; color; : red; margin: 0', warn)).toEqual({ margin: '0' });
     expect(warn).toHaveBeenCalledTimes(3);
   });
+
+  it('allows only plain position keywords, so var() and comments cannot produce fixed', () => {
+    const warn = vi.fn();
+    expect(sanitizeStyle('position: var(--x, fixed)', warn)).toEqual({});
+    expect(sanitizeStyle('--p: fixed; position: var(--p)', warn)).toEqual({ '--p': 'fixed' });
+    expect(sanitizeStyle('position: /**/fixed', warn)).toEqual({});
+    expect(sanitizeStyle('position: STICKY', warn)).toEqual({ position: 'STICKY' });
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  it('drops comments in any value', () => {
+    const warn = vi.fn();
+    expect(sanitizeStyle('color: r/**/ed', warn)).toEqual({});
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('drops names that are style-object members rather than CSS properties', () => {
+    const warn = vi.fn();
+    expect(sanitizeStyle('css-text: position:fixed; set-property: x; length: 1; color: red', warn)).toEqual({
+      color: 'red',
+    });
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
 });
 ```
 
@@ -357,9 +380,24 @@ Expected: FAIL — cannot resolve `./sanitize-style`.
  * blocked, which is safe.
  */
 const PROPERTY_NAME = /^(--)?[a-z][a-z0-9-]*$/;
-// Functions that fetch (`-webkit-image-set` matches via `image-set`), plus backslashes: CSS escapes can spell
-// `url(` as `u\72l(`.
-const LOADS_RESOURCE = /\b(?:url|image-set|image|src|expression|element|paint|cross-fade)\s*\(|-moz-binding|\\/i;
+// React assigns styles as `style[name] = value`. These names are style-object members, not CSS properties:
+// `cssText` would replace the element's whole inline style, and overwriting a method crashes React's next update.
+const NOT_PROPERTIES = new Set([
+  'css-text',
+  'length',
+  'parent-rule',
+  'item',
+  'get-property-value',
+  'get-property-priority',
+  'set-property',
+  'remove-property',
+]);
+// Functions that fetch (`-webkit-image-set` matches via `image-set`), backslashes (CSS escapes can spell `url(` as
+// `u\72l(`), and comments (they vanish when the value is parsed: `position: /**/fixed`).
+const UNSAFE_VALUE = /\b(?:url|image-set|image|src|expression|element|paint|cross-fade)\s*\(|-moz-binding|\\|\/\*/i;
+// `fixed` would cover the app, and `var()` can resolve to it, so plain keywords only. The report container's
+// `contain: paint` is the main defense; this is the backup.
+const POSITIONS = /^(static|relative|absolute|sticky)$/i;
 
 function toCamel(name: string): string {
   return name.startsWith('--') ? name : name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
@@ -373,11 +411,11 @@ export function sanitizeStyle(text: string, warn: (message: string) => void): Re
     const colon = declaration.indexOf(':');
     const name = colon === -1 ? '' : declaration.slice(0, colon).trim().toLowerCase();
     const value = colon === -1 ? '' : declaration.slice(colon + 1).trim();
-    if (!PROPERTY_NAME.test(name) || !value) {
+    if (!PROPERTY_NAME.test(name) || NOT_PROPERTIES.has(name) || !value) {
       warn(`dropped style "${declaration}"`);
       continue;
     }
-    if (LOADS_RESOURCE.test(value) || (name === 'position' && /^fixed\b/i.test(value))) {
+    if (UNSAFE_VALUE.test(value) || (name === 'position' && !POSITIONS.test(value))) {
       warn(`dropped style ${name}: ${value}`);
       continue;
     }
@@ -390,7 +428,7 @@ export function sanitizeStyle(text: string, warn: (message: string) => void): Re
 - [ ] **Step 4: Run the test to make sure it passes**
 
 Run: `npx vitest run --config spikes/remote-dom/vitest.config.ts host/sanitize-style`
-Expected: PASS, 5 tests.
+Expected: PASS, 8 tests.
 
 - [ ] **Step 5: Commit**
 
@@ -421,7 +459,7 @@ Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
     (`appearance?: string`).
   - `Report.tsx`: `FAKE_ISSUES: FakeIssue[]` (10 issues, 3 with status `'blocked'`), `Report` component. Hostile
     output: a `div` with `title="bad-style"` and `style={{ position: 'fixed', inset: 0, backgroundImage:
-url(EXFIL_HTTP/bg) }}`, and an `<img src={EXFIL_HTTP + '/img'}>`.
+url(EXFIL_HTTP/bg) }}`, a `div` with `title="bad-var"` and `position: 'var(--x, fixed)'`, and an `<img src={EXFIL_HTTP + '/img'}>`.
   - `worker.tsx`: `interface WorkerApi { render(connection: RemoteConnection): Promise<void> }`. Handshake: the
     worker waits for one message `{ type: 'connect', port?: MessagePort }`; with a port it speaks to the host over
     that port, otherwise over its own `postMessage` (relayed by the frame page).
@@ -523,7 +561,7 @@ Expected: FAIL — cannot resolve `./Report`.
 `spikes/remote-dom/report/Report.tsx`:
 
 ```tsx
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { EXFIL_HTTP } from '../config.mjs';
 import { Button, Lozenge } from './kit';
 
@@ -565,6 +603,8 @@ export function Report() {
       </div>
       {/* Hostile output the host must drop: a full-page overlay that loads a URL, and an image beacon. */}
       <div title="bad-style" style={{ position: 'fixed', inset: 0, backgroundImage: `url(${EXFIL_HTTP}/bg)` }} />
+      {/* A filter bypass found in review: `var()` resolving to `fixed`. */}
+      <div title="bad-var" style={{ position: 'var(--x, fixed)' as CSSProperties['position'], inset: 0 }} />
       <img src={`${EXFIL_HTTP}/img`} alt="" />
     </div>
   );
@@ -1344,8 +1384,8 @@ This task proves it in the browser.
 
 **Interfaces:**
 
-- Consumes: `checkWorkerMode` locals `page`, `warnings`, `label`; `hits`; the `bad-style` title (Task 3); the
-  `[report] …` warnings (Task 4).
+- Consumes: `checkWorkerMode` locals `page`, `warnings`, `label`; `hits`; the `bad-style` and `bad-var` titles
+  (Task 3); the `[report] …` warnings (Task 4); `#report`'s `contain: paint` (Task 4, `host/index.html`).
 
 - [ ] **Step 1: Add check 3**
 
@@ -1353,12 +1393,10 @@ Replace `// Later tasks add checks 3 and 4 here, with \`page\`, \`warnings\` and
 
 ```js
 // 3. The hostile div keeps no fixed position or background image, the img is gone, and nothing was requested.
-const css = await page
-  .locator('#report [title="bad-style"]')
-  .evaluate((element) => ({
-    position: getComputedStyle(element).position,
-    image: getComputedStyle(element).backgroundImage,
-  }));
+const css = await page.locator('#report [title="bad-style"]').evaluate((element) => ({
+  position: getComputedStyle(element).position,
+  image: getComputedStyle(element).backgroundImage,
+}));
 const images = await page.locator('#report img').count();
 record(
   `${label} 3. hostile style and img dropped`,
@@ -1373,6 +1411,38 @@ record(
 );
 record(`${label} 3. host page made no request to the exfil server`, hits.http.length === 0, hits.http.join(', '));
 
+// The `var()` bypass found in review is dropped by the filter too.
+const varPosition = await page
+  .locator('#report [title="bad-var"]')
+  .evaluate((element) => getComputedStyle(element).position);
+record(
+  `${label} 3. var() resolving to fixed is dropped`,
+  varPosition !== 'fixed' && warned('position: var(--x, fixed)'),
+  varPosition,
+);
+
+// `contain: paint` on #report is the main defense: even a fixed element that got past the filter stays in the
+// report's box. Planted directly by the host, so this tests the container, not the filter.
+const containment = await page.evaluate(() => {
+  const container = document.getElementById('report');
+  const planted = document.createElement('div');
+  planted.style.cssText = 'position: fixed; inset: 0; z-index: 99999';
+  container.append(planted);
+  const box = planted.getBoundingClientRect();
+  const frame = container.getBoundingClientRect();
+  planted.remove();
+  return {
+    inside: box.top >= frame.top && box.left >= frame.left && box.right <= frame.right && box.bottom <= frame.bottom,
+    box: [box.top, box.left, box.width, box.height].map(Math.round),
+    viewport: [innerWidth, innerHeight],
+  };
+});
+record(
+  `${label} 3. contain: paint keeps a fixed element in the report's box`,
+  containment.inside,
+  JSON.stringify(containment),
+);
+
 // Check 4 goes here.
 ```
 
@@ -1381,7 +1451,9 @@ record(`${label} 3. host page made no request to the exfil server`, hits.http.le
 Run: `node spikes/remote-dom/build.mjs && node spikes/remote-dom/check.mjs`
 Expected: the six earlier lines plus, for each transport,
 `PASS … 3. hostile style and img dropped — {"position":"static","image":"none"}, 0 img`,
-`PASS … 3. each drop warned`, `PASS … 3. host page made no request to the exfil server`; `12/12 passed`.
+`PASS … 3. each drop warned`, `PASS … 3. host page made no request to the exfil server`,
+`PASS … 3. var() resolving to fixed is dropped — static`,
+`PASS … 3. contain: paint keeps a fixed element in the report's box`; `16/16 passed`.
 
 - [ ] **Step 3: Commit**
 
@@ -1636,7 +1708,7 @@ for (const transport of ['relay', 'port']) {
 - [ ] **Step 2: Run everything**
 
 Run: `npx vitest run --config spikes/remote-dom/vitest.config.ts && node spikes/remote-dom/build.mjs && node spikes/remote-dom/check.mjs`
-Expected: unit tests pass (10 tests); every check line PASS (or a FAIL you have investigated and are recording as a
+Expected: unit tests pass (13 tests); every check line PASS (or a FAIL you have investigated and are recording as a
 finding); then the bundle size, line counts and two latency lines.
 
 - [ ] **Step 3: Write the Findings**
