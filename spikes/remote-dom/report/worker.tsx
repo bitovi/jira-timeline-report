@@ -12,8 +12,16 @@ import { Report } from './Report';
 installStyleShim(globalThis.Element);
 defineKitElements();
 
+export interface NetworkProbe {
+  fetch: string;
+  webSocket: string;
+  rtcPeerConnection: string;
+}
+
 export interface WorkerApi {
   render(connection: RemoteConnection): Promise<void>;
+  /** Stands in for hostile report code: tries every network path a worker has. */
+  probeNetwork(urls: { httpUrl: string; wsUrl: string }): Promise<NetworkProbe>;
 }
 
 const api: WorkerApi = {
@@ -22,6 +30,27 @@ const api: WorkerApi = {
     root.connect(connection);
     document.body.append(root);
     createRoot(root).render(<Report />);
+  },
+  async probeNetwork({ httpUrl, wsUrl }) {
+    const fetchResult = await fetch(httpUrl).then(
+      () => 'sent',
+      (error: Error) => `blocked (${error.name})`,
+    );
+    const webSocket = await new Promise<string>((resolve) => {
+      try {
+        const socket = new WebSocket(wsUrl);
+        socket.onopen = () => resolve('open');
+        socket.onerror = () => resolve('error');
+        setTimeout(() => resolve('no answer'), 1500);
+      } catch (error) {
+        resolve(`threw (${(error as Error).name})`);
+      }
+    });
+    return {
+      fetch: fetchResult,
+      webSocket,
+      rtcPeerConnection: typeof (globalThis as { RTCPeerConnection?: unknown }).RTCPeerConnection,
+    };
   },
 };
 

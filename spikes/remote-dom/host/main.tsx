@@ -5,10 +5,13 @@ import exampleReport from '../../../spec/045-vibe-coded-reports/examples/report.
 import { buildReportDocument } from '../../../src/report-sdk/host/document';
 import { components } from './components';
 import { mountFrame, type FrameVariant, type Transport } from './mount-frame';
+import { EXFIL_HTTP, EXFIL_WS } from '../config.mjs';
+import type { NetworkProbe } from '../report/worker';
 
 interface SpikeState {
   status: 'loading' | 'ready' | 'error';
   error?: string;
+  probeNetwork?: () => Promise<NetworkProbe>;
 }
 
 declare global {
@@ -48,6 +51,8 @@ async function main() {
   createRoot(root).render(<RemoteRootRenderer receiver={receiver} components={components} />);
   const { thread } = await mountFrame(container, variant, { mode: 'remote-dom-worker', code: reportCode, transport });
   await thread!.imports.render(receiver.connection);
+  window.spike.probeNetwork = () =>
+    thread!.imports.probeNetwork({ httpUrl: `${EXFIL_HTTP}/worker-fetch`, wsUrl: EXFIL_WS });
   window.spike.status = 'ready';
 }
 
