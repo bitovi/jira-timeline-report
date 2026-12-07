@@ -353,10 +353,12 @@ describe('sanitizeStyle', () => {
 
   it('drops names that are style-object members rather than CSS properties', () => {
     const warn = vi.fn();
-    expect(sanitizeStyle('css-text: position:fixed; set-property: x; length: 1; color: red', warn)).toEqual({
+    expect(
+      sanitizeStyle('css-text: position:fixed; set-property: x; length: 1; has-own-property: x; color: red', warn),
+    ).toEqual({
       color: 'red',
     });
-    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledTimes(4);
   });
 });
 ```
@@ -382,6 +384,7 @@ Expected: FAIL — cannot resolve `./sanitize-style`.
 const PROPERTY_NAME = /^(--)?[a-z][a-z0-9-]*$/;
 // React assigns styles as `style[name] = value`. These names are style-object members, not CSS properties:
 // `cssText` would replace the element's whole inline style, and overwriting a method crashes React's next update.
+// Object.prototype members (`hasOwnProperty`, …) are rejected too: React calls `styles.hasOwnProperty()` on the object.
 const NOT_PROPERTIES = new Set([
   'css-text',
   'length',
@@ -411,7 +414,7 @@ export function sanitizeStyle(text: string, warn: (message: string) => void): Re
     const colon = declaration.indexOf(':');
     const name = colon === -1 ? '' : declaration.slice(0, colon).trim().toLowerCase();
     const value = colon === -1 ? '' : declaration.slice(colon + 1).trim();
-    if (!PROPERTY_NAME.test(name) || NOT_PROPERTIES.has(name) || !value) {
+    if (!PROPERTY_NAME.test(name) || NOT_PROPERTIES.has(name) || toCamel(name) in Object.prototype || !value) {
       warn(`dropped style "${declaration}"`);
       continue;
     }
