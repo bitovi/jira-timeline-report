@@ -32,6 +32,7 @@ off the page.
 | npm + TypeScript authoring (S8)             | ✅ Vite + TS + React + Recharts → one 645 KB `report.html`, 0 CSP violations, roll-ups run inside the frame using a host-injected SDK              | `spikes/report-template/`                                                    |
 | Web app sandbox origin (S9)                 | ✅ app → loader on a different site → `srcdoc` report; 35/35 blocked incl. reading the app's token; WebRTC bypass closed                           | `spikes/web-sandbox/` (local; Chromium, Firefox, WebKit)                     |
 | Web without a loader (S9b)                  | ✅ `srcdoc` report directly in the token-holding app with only `frame-src 'none'` on the app page; 35/35 blocked; WebRTC bypass closed             | `spikes/web-sandbox/run-direct.mjs` (local; Chromium, Firefox, WebKit)       |
+| `Connection-Allowlist` frame page (S10)     | ✅ Chrome 158: nothing leaves, incl. WebRTC from a nested `srcdoc` hidden in a closed shadow root (the prelude misses it); Firefox/WebKit refused  | `spikes/connection-allowlist/` (local) + `npm run test:sandbox`              |
 
 **Not yet verified** — do not assume:
 
@@ -39,8 +40,9 @@ off the page.
 - Shipping Safari and Firefox against the **deployed** app. Local replays (S1/S2/S4 under the Forge CSP, and
   S9) pass in Playwright's Firefox and WebKit as well as Chromium (28 Nov); those are patched builds.
 - S6/S7: the sandbox and load-spec data loading inside **this repo's** Forge app (needs the manifest change, §6).
-- That `frame-src 'none'` breaks nothing in the **logged-in** web app: GTM loads Google Ads/Analytics,
-  Facebook, LinkedIn, Hotjar, Reddit and more; logged out, none made a frame in 8 s (S9b).
+- Stable Chrome/Edge 152–157. Chrome for Testing 156 enforces the header but not on WebRTC, and crashes the
+  tab when WebRTC runs in a `srcdoc` frame under it, so reports require Chromium 158+ (`MIN_CHROMIUM_VERSION`).
+- The auth server's `/report-frame` keeping its `Connection-Allowlist` header through the production ELB.
 - Roll-up time inside the frame for 1,000–5,000 issues.
 - A report that **bundles** the SDK (the main path, §3.4) running in the sandbox end to end. S8 used the
   host-injected runtime; the code is the same, but the bundled path hasn't been run in a frame.
@@ -72,11 +74,17 @@ off the page.
    `getIssues`, the reply and `ReportContext` shapes). The file declares the bridge version it speaks;
    the host refuses versions it doesn't support. Additive changes (new optional fields, new request
    types) don't bump it.
-6. **Web mounts reports like Forge, with no loader** (option F, decided 5 Dec). The app page gets the
-   CSP `frame-src 'none'`, which stops the report frame navigating itself to a URL or `blob:` document
-   (S9b). No sandbox host, no relay. Accepted risk: a browser bug that drops the iframe sandbox would
-   give report code the app's origin (where the Jira tokens are). Never allow a third-party host in
-   `frame-src`: a report could navigate itself there (e.g. GTM's `ns.html` with an attacker's container).
+6. **Web runs reports inside a report frame page sent with `Connection-Allowlist: ()`** (6 Dec,
+   replaces option F's `frame-src 'none'` on the app page). The PR #561 review showed the prelude's
+   nested-frame stripping can be beaten (closed shadow roots, patched `forEach`/`remove`), giving a
+   child frame fresh WebRTC, which CSP and sandboxing ignore. `Connection-Allowlist` blocks every
+   connection, WebRTC included, and `srcdoc` frames inherit it, but it only works as a response header,
+   and the app is static files on S3. So the auth server serves `/report-frame`
+   ([server/report-frame.js](../../server/report-frame.js)) with that header and the report CSP; the app
+   frames it sandboxed and the report is a `srcdoc` frame inside it. Reports run **only where the header
+   is enforced**: Chromium 158+ and a check that a nested frame there gathers no WebRTC candidates while
+   the app page does (S10). Firefox and Safari get "Open this report in Chrome or Edge". The prelude
+   stays as defence in depth. Never relax the header or add `allow-same-origin`.
 7. **Part of the core app** (not a separate add-on Forge app). The core [manifest.yml](../../manifest.yml)
    gains `permissions.content.scripts: [unsafe-inline]` — a **major version** that every customer admin
    must accept; plan to ship it with the next planned major. It also allows inline scripts in the main
@@ -98,9 +106,10 @@ Jira page
 
 WEB
 statusreports.bitovi.com           ← host code; holds Jira tokens
-  (CSP: frame-src 'none')
- └ <iframe sandbox="allow-scripts" srcdoc=…>
-                                   ← report (opaque origin)
+ └ <iframe sandbox="allow-scripts" src="<auth server>/report-frame">
+   (Connection-Allowlist: (), report CSP; checks WebRTC is blocked, relays issues)
+    └ <iframe sandbox="allow-scripts" srcdoc=…>
+                                   ← report (opaque origin, inherits the header)
 ```
 
 Host steps for one report view:
@@ -183,17 +192,17 @@ Show "Uploaded by X on date" from the attachment's `author` and `created`.
 
 ## 6. Where it plugs into this repo
 
-| Need                                                      | Existing code                                                                                                                                                               |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Data loading (children, blockers, progress, shared cache) | `getRawIssues` in [jira-data-requests.js](../../src/stateful-data/jira-data-requests.js); key in [raw-issues-cache-key.ts](../../src/stateful-data/raw-issues-cache-key.ts) |
-| Pipeline for the SDK                                      | [rollup-and-rollback.ts](../../src/jira/rolledup-and-rolledback/rollup-and-rollback.ts), `normalizeIssue`, `deriveIssue`                                                    |
-| SDK source (frame side of the bridge)                     | [src/report-sdk/](../../src/report-sdk/) — becomes the npm package's source (step 3)                                                                                        |
-| Saved reports / one work item per report                  | [backend/space.ts](../../src/jira/reports/backend/space.ts), interface in [backend/types.ts](../../src/jira/reports/backend/types.ts)                                       |
-| New report type + feature flag                            | [configuration/reports.ts](../../src/configuration/reports.ts), [features.ts](../../src/configuration/features.ts)                                                          |
-| Sources UI to reuse for report settings                   | [SettingsSidebar/components/IssueSource](../../src/react/SettingsSidebar/components/IssueSource/)                                                                           |
-| Forge KVS (optional admin approval)                       | [src/forge-resolver/](../../src/forge-resolver/)                                                                                                                            |
-| Forge permissions                                         | [manifest.yml](../../manifest.yml) — needs `permissions.content.scripts: [unsafe-inline]` (§8)                                                                              |
-| Token storage on web (why the app page needs `frame-src`) | [jira-oidc-helpers/storage.ts](../../src/jira-oidc-helpers/storage.ts)                                                                                                      |
+| Need                                                          | Existing code                                                                                                                                                               |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data loading (children, blockers, progress, shared cache)     | `getRawIssues` in [jira-data-requests.js](../../src/stateful-data/jira-data-requests.js); key in [raw-issues-cache-key.ts](../../src/stateful-data/raw-issues-cache-key.ts) |
+| Pipeline for the SDK                                          | [rollup-and-rollback.ts](../../src/jira/rolledup-and-rolledback/rollup-and-rollback.ts), `normalizeIssue`, `deriveIssue`                                                    |
+| SDK source (frame side of the bridge)                         | [src/report-sdk/](../../src/report-sdk/) — becomes the npm package's source (step 3)                                                                                        |
+| Saved reports / one work item per report                      | [backend/space.ts](../../src/jira/reports/backend/space.ts), interface in [backend/types.ts](../../src/jira/reports/backend/types.ts)                                       |
+| New report type + feature flag                                | [configuration/reports.ts](../../src/configuration/reports.ts), [features.ts](../../src/configuration/features.ts)                                                          |
+| Sources UI to reuse for report settings                       | [SettingsSidebar/components/IssueSource](../../src/react/SettingsSidebar/components/IssueSource/)                                                                           |
+| Forge KVS (optional admin approval)                           | [src/forge-resolver/](../../src/forge-resolver/)                                                                                                                            |
+| Forge permissions                                             | [manifest.yml](../../manifest.yml) — needs `permissions.content.scripts: [unsafe-inline]` (§8)                                                                              |
+| Token storage on web (why reports never get the app's origin) | [jira-oidc-helpers/storage.ts](../../src/jira-oidc-helpers/storage.ts)                                                                                                      |
 
 Repo rules apply: new UI is React (no new CanJS components); services follow
 `src/react/services/{domain}/` with injected providers; tests colocated; Prettier.
@@ -227,9 +236,10 @@ roundTo)` takes rounding as a parameter. `src/report-sdk/host-bundle.test.ts` bu
   CSP). Decided: add it to the core app (§3.7). It was inferred, not tested without it — a quick check
   (spike app deployed without the line) is cheap if anyone doubts it.
 - **WebRTC ignores CSP and sandboxing.** The prelude removes `RTC*` APIs and strips nested frames, but a
-  report can navigate itself to a `blob:` document with fresh globals; only a `frame-src` that excludes
-  `blob:` (Forge's, the web loader's, or the web app page's own — S9b) closes that. Never mount reports
-  directly in a page without such a `frame-src` (e.g. the web app today, which has no CSP).
+  report can get fresh globals by navigating itself to a `blob:` document (closed by a `frame-src`
+  without `blob:`) or by a nested frame the stripping misses (a closed shadow root, or patching
+  `forEach`/`remove`). Only `Connection-Allowlist` closes the second (S10); on web, never mount a report
+  outside the report frame page. Forge still relies on the prelude (step 7).
 - **Identify bridge callers by `event.source === iframe.contentWindow`**, never by origin (every
   sandboxed frame is `"null"`). Close the bridge when the frame navigates — but a blocked self-navigation
   fires a second `load` only in Chromium; Firefox/WebKit keep the original document.
@@ -288,10 +298,9 @@ with a `report.html` attached to its work item. Example file:
   request helpers gained `responseType: 'text'`).
 - **Sandbox:** [src/report-sdk/host/](../../src/report-sdk/host/) — `buildReportDocument` (CSP + prelude,
   ported from the spike), `mountReport` (`srcdoc`, `allow-scripts`, stops sending on a second `load`),
-  `pickReportAttachment`, and `ensurePageBlocksFrames`: adds `frame-src 'none'` to the app page **at
-  runtime, only when a custom report mounts**, and refuses to mount until a probe frame shows the browser
-  enforcing it (matched on the violation's `originalPolicy`; Chromium leaves `blockedURI` empty for
-  `data:`). Once added, the policy stays for the session and blocks third-party tag frames too.
+  and `pickReportAttachment`. **Replaced 6 Dec:** `ensurePageBlocksFrames` (runtime `frame-src 'none'` on
+  the app page) is gone; `mountReport` now frames the auth server's `/report-frame` page and sends the
+  report only after the isolation check (decision 6).
 - **Verified locally** (Vite-served host modules, Playwright 1.51 Chromium/Firefox/WebKit): runtime CSP
   enforced; issues delivered; parent DOM, storage and cookies blocked; RTC removed; nested frames
   stripped; `fetch`/images blocked; `blob:` and `https:` self-navigation blocked. Chromium and WebKit
@@ -308,8 +317,8 @@ with a `report.html` attached to its work item. Example file:
   create the saved report, write and upload `report.html`, verify inside the frame — with
   `scripts/custom-reports/launch-chrome.sh` (Chrome on CDP port 9333, log in once) and
   `scripts/custom-reports/inspect-report.mjs` (opens `?report=<id>`, evaluates inside the opaque frame
-  via its own CDP target; `iframe.contentDocument` is null and Playwright's `connectOverCDP` doesn't
-  see the frame).
+  over CDP: the report is a child frame of this page's `/report-frame` target, not a target of its own;
+  `iframe.contentDocument` is null and Playwright's `connectOverCDP` doesn't see the frame).
 - **Known bug:** opening a saved custom report adds `selectedIssueType=Initiative` to the URL, which isn't
   in the saved `queryParams`, so leaving shows "This report has unsaved changes". Params a report type
   ignores shouldn't count as changes (or shouldn't be added for `custom`).
@@ -339,10 +348,8 @@ with a `report.html` attached to its work item. Example file:
    Space backend only; hide or explain for legacy sites.
 6. **Forge verification on prodcheck** (S6/S7 pass criteria): add `scripts: unsafe-inline` to the core
    manifest and `forge deploy -e prodcheck`; record that it reports a major version.
-7. **Web mount** — the first slice adds `frame-src 'none'` at runtime when a custom report mounts.
-   Still to do: decide whether to make it page-wide (`index.html` `<meta>` or a CloudFront header; ship
-   as `Content-Security-Policy-Report-Only` first and check the logged-in app), and port
-   `run-direct.mjs` as the Playwright test.
+7. ✅ **Web mount** (6 Dec) — the report frame page with `Connection-Allowlist` (decision 6), covered by
+   `npm run test:sandbox`. Still to do: check `/report-frame` on staging (headers through the ELB).
 8. Later: optional admin approval (KVS), bundle/data caching, progress streaming to the report.
 
 ## 11. Test environment and artifacts

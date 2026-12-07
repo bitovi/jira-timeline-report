@@ -9,6 +9,7 @@ import cors from 'cors';
 import tagToDates from './tag-to-dates.js';
 import adjustedStoryPoints from './adjusted-story-points.js';
 import datesToHalfQuarterDates from './dates-to-half-quarter-dates.js';
+import { serveReportFrame } from './report-frame.js';
 
 // configurations
 dotenv.config();
@@ -31,6 +32,9 @@ app.use(function onError(err, req, res, next) {
   res.statusCode = 500;
   res.end(res.sentry + '\n');
 });
+
+// The page custom reports run inside (spec/045): it needs response headers the static app can't send.
+app.get('/report-frame', serveReportFrame);
 
 app.get('/access-token', async (req, res) => {
   try {

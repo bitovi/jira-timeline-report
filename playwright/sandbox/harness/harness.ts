@@ -1,18 +1,20 @@
 /**
  * Test page for the custom-report sandbox (spec/045). Stands in for the app page: it holds fake
- * secrets where the app holds real ones and mounts reports with the production host code.
+ * secrets where the app holds real ones and mounts reports with the production host code, in the
+ * report frame page served by the production handler (`server/report-frame.js`).
  *
- * `?pageCsp=0` skips the page policy, for control runs that prove the tests can see an escape.
+ * `?frame=unprotected` uses a copy of that page without `Connection-Allowlist`, for the control run
+ * that proves the app refuses it.
  */
-import { ensurePageBlocksFrames, mountReport, type MountedReport } from '../../../src/report-sdk/host';
+import { buildReportDocument, mountReport, type MountedReport } from '../../../src/report-sdk/host';
 import { SECRETS } from '../secrets';
 
 localStorage.setItem('accessToken', SECRETS.accessToken);
 document.cookie = `session=${SECRETS.cookie}`;
 (window as unknown as Record<string, unknown>).__secret = SECRETS.global;
 
-// Reports under test post `{ __sandboxTest: … }` to their parent. Only this harness listens: the
-// production host never does.
+// Reports under test post `{ __sandboxTest: … }` to `top`. Only this harness listens: the production
+// host only accepts messages from the frame page.
 const messages: unknown[] = [];
 addEventListener('message', (event) => {
   if (event.data && typeof event.data === 'object' && '__sandboxTest' in event.data) messages.push(event.data);
@@ -22,27 +24,41 @@ const errors: string[] = [];
 const container = document.getElementById('frames')!;
 let report: MountedReport | undefined;
 
-const usePageCsp = new URLSearchParams(location.search).get('pageCsp') !== '0';
-const ready = usePageCsp ? ensurePageBlocksFrames() : Promise.resolve();
+const frame =
+  new URLSearchParams(location.search).get('frame') === 'unprotected' ? 'report-frame-unprotected' : 'report-frame';
+const frameUrl = `http://127.0.0.1:${location.port}/${frame}`;
+
+const replace = (iframe?: HTMLIFrameElement) => {
+  report?.destroy();
+  report = undefined;
+  if (iframe) container.append(iframe);
+};
 
 const harness = {
-  /** Resolves once the page policy is enforced (or skipped). */
-  ready: () => ready.then(() => true),
   /** Mounts `html` exactly as the app does. */
   mount(html: string) {
-    report?.destroy();
-    report = mountReport(container, html, { onError: (error) => errors.push(error.message) });
+    replace();
+    report = mountReport(container, html, { frameUrl, onError: (error) => errors.push(error.message) });
   },
   /**
-   * Control only: a frame without the sandbox's protections (same origin, no report CSP or prelude),
-   * so the attack suite has something to find.
+   * Control only: the report document (CSP and prelude) in a frame on this page, as reports ran
+   * before the frame page — no `Connection-Allowlist`.
+   */
+  mountWithoutFramePage(html: string) {
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.srcdoc = buildReportDocument(html);
+    replace(iframe);
+  },
+  /**
+   * Control only: a frame without any of the sandbox's protections (same origin, no report CSP or
+   * prelude), so the attack suite has something to find.
    */
   mountUnprotected(html: string) {
-    report?.destroy();
     const iframe = document.createElement('iframe');
     iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
     iframe.srcdoc = html;
-    container.append(iframe);
+    replace(iframe);
   },
   sendIssues(issues: unknown[]) {
     report?.sendIssues(issues);

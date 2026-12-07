@@ -21,9 +21,11 @@ What the first slice is:
   never listens to the report.
 - **File:** newest attachment named exactly `report.html` on the saved report's work item (Reports
   space only).
-- **Sandbox:** `srcdoc` + `sandbox="allow-scripts"`, report CSP + prelude (no network, WebRTC removed,
-  nested frames stripped), page gets `frame-src 'none'` at runtime and the report doesn't mount until a
-  probe proves it's enforced.
+- **Sandbox:** the app frames the auth server's `/report-frame` (`Connection-Allowlist: ()` + report CSP);
+  the report is a `srcdoc` + `sandbox="allow-scripts"` frame inside it, with the report CSP + prelude
+  (defence in depth). It runs only in Chromium 158+ once a nested frame there is seen gathering no WebRTC
+  candidates while the app page does; Firefox and Safari show "Open this report in Chrome or Edge".
+  (6 Dec, PR #561 review; replaced the runtime `frame-src 'none'` on the app page.)
 - **Chrome:** no controls bar for `custom`. The "Report ▾" menu offers only "Save changes" / "Reset
   changes" (Sources stay editable); no Copy or Detach.
 - **Forge:** shows "Custom reports aren't available in the Jira app yet" instead of the file, until the
@@ -91,9 +93,8 @@ including a known-failing `stats-analyzer.test.ts` — another reason not to bui
    definition in `src/configuration/reports.ts`, e.g.
    `{ key: 'custom', …, controls: false, savedReportMenu: false, embeddable: false, readsAllIssues: true, usesIssueType: false }`,
    and have each site read the definition. Ask whether to migrate the existing types in the same change.
-2. **`frame-src 'none'` page-wide or per custom report?** Today it's added at runtime only when a custom
-   report mounts and then stays for the session (blocks GTM's frames for that tab). Page-wide means
-   `index.html` `<meta>` or a CloudFront header, shipped Report-Only first (handoff §10 step 7).
+2. ✅ **`frame-src 'none'` page-wide or per custom report?** Moot since 6 Dec: the app page gets no
+   policy; the report frame page carries it (handoff §3.6).
 3. **Where the npm SDK package lives** (handoff §9.4) — blocks step 5.3.
 4. **Should a report request data (two-way bridge) or keep receiving it (push)?** The handoff's protocol
    is pull (`getData`/`getContext`/`getIssues`); the slice is push. Keep push as the default even after
@@ -114,7 +115,10 @@ Each ends with a check that proves it.
    Chromium (unit-test job). Checked it catches `allow-same-origin`, a missing prelude and a loosened
    report CSP. Gotchas: don't use `routeWebSocket` (it patches `WebSocket` inside the frame under
    test); the harness is served built (`vite preview`) because the dev client opens its own socket.
-   Add an attack there whenever the host gains a capability.
+   Add an attack there whenever the host gains a capability. Since 6 Dec it mounts through the real
+   `/report-frame` handler, counts WebRTC packets with local UDP/TCP listeners (and a control that must
+   see them), and runs in stable Chrome (`--project=chrome`; Playwright's Chrome for Testing 156 crashes
+   on WebRTC under `Connection-Allowlist`); Firefox/WebKit only check that reports are refused.
 3. **Two-way bridge** (handoff §10 step 2): host answers `getData { name: 'work' }`, `getContext`,
    `getIssues { jql, fields?, limit? }` with validation (port `validateRequest` from
    `spikes/vibe-reports-forge/static/src/sandbox.js`; reject unknown types/extra props with an error
@@ -136,7 +140,8 @@ Each ends with a check that proves it.
 
 ## 6. How to work on it
 
-- App: `npm run dev` (Vite :5173, auth server :3000). Unit tests colocated; `npm run test`,
+- App: `npm run dev` (Vite :5173, auth server :3000 — which also serves `/report-frame`, so custom
+  reports need it running). Use Chrome or Edge 158+. Unit tests colocated; `npm run test`,
   `npm run typecheck`.
 - Real site: follow the skill. Chrome: `scripts/custom-reports/launch-chrome.sh` (CDP 9333; the user logs
   in once). Check a report: `node scripts/custom-reports/inspect-report.mjs --report <id> --eval '<expr>'`.
@@ -144,4 +149,5 @@ Each ends with a check that proves it.
   Configuration"** (IMP-146); its JSON block's `reports-storage-config` says the Reports space is
   `STARAPTEST` / `Story`. Uploads work from Copilot and Claude Code (two-phase `uploadAttachmentToJiraIssue`).
 - Repo rules: new UI in React, never CanJS; Prettier (single quotes, 120 cols); never add
-  `allow-same-origin` or a host to `frame-src`; keep the security comments in `src/report-sdk/host/`.
+  `allow-same-origin`, loosen `/report-frame`'s `Connection-Allowlist`, or mount a report outside that
+  page; keep the security comments in `src/report-sdk/host/` and `server/report-frame.js`.

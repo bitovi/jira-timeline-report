@@ -4,52 +4,45 @@ import type { MountedReport } from '../../../report-sdk/host';
 import React, { useEffect, useRef, useState } from 'react';
 import SectionMessage from '@atlaskit/section-message';
 
-import { ensurePageBlocksFrames, mountReport } from '../../../report-sdk/host';
+import { mountReport } from '../../../report-sdk/host';
+
+/** The auth server sends this page with the headers that cut a report off from the network (spec/045). */
+export const REPORT_FRAME_URL = `${import.meta.env.VITE_AUTH_SERVER_URL}/report-frame`;
 
 export interface SandboxedReportProps {
   html: string;
   /** Raw issues to send; `undefined` while they load. */
   issues: unknown[] | undefined;
-  /** Injectable for tests: jsdom has no CSP to enforce. */
-  ensurePageSafe?: () => Promise<void>;
+  frameUrl?: string;
+  /** Injectable for tests: jsdom has no frames, headers or WebRTC to check. */
+  mount?: typeof mountReport;
 }
 
 /**
- * Runs a report's HTML in the sandbox and keeps it supplied with issues. Mounts nothing until the
- * page is seen blocking frame navigations, because without that a report can navigate itself away
- * and leak what it was sent.
+ * Runs a report's HTML in the sandbox and keeps it supplied with issues. `mountReport` refuses to run
+ * the report in a browser that can't cut it off from the network; the reason shows here.
  */
 export const SandboxedReport: FC<SandboxedReportProps> = ({
   html,
   issues,
-  ensurePageSafe = ensurePageBlocksFrames,
+  frameUrl = REPORT_FRAME_URL,
+  mount = mountReport,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState<MountedReport | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    let report: MountedReport | undefined;
+    if (!containerRef.current) return;
     setError(null);
-
-    ensurePageSafe().then(
-      () => {
-        if (cancelled || !containerRef.current) return;
-        report = mountReport(containerRef.current, html, { onError: setError });
-        setMounted(report);
-      },
-      (reason: unknown) => {
-        if (!cancelled) setError(reason instanceof Error ? reason : new Error(String(reason)));
-      },
-    );
+    const report = mount(containerRef.current, html, { frameUrl, onError: setError });
+    setMounted(report);
 
     return () => {
-      cancelled = true;
-      report?.destroy();
+      report.destroy();
       setMounted(null);
     };
-  }, [html, ensurePageSafe]);
+  }, [html, frameUrl, mount]);
 
   useEffect(() => {
     if (mounted && issues) mounted.sendIssues(issues);
