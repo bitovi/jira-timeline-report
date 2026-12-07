@@ -98,7 +98,58 @@ async function checkWorkerMode(transport, variant) {
   await button.click();
   record(`${label} 2. second click restores`, await lozengeCount(page, 10));
 
-  // Later tasks add checks 3 and 4 here, with `page`, `warnings` and `label` in scope.
+  // 3. The hostile div keeps no fixed position or background image, the img is gone, and nothing was requested.
+  const css = await page.locator('#report [title="bad-style"]').evaluate((element) => ({
+    position: getComputedStyle(element).position,
+    image: getComputedStyle(element).backgroundImage,
+  }));
+  const images = await page.locator('#report img').count();
+  record(
+    `${label} 3. hostile style and img dropped`,
+    css.position !== 'fixed' && css.image === 'none' && images === 0,
+    `${JSON.stringify(css)}, ${images} img`,
+  );
+  const warned = (text) => warnings.some((warning) => warning.startsWith('[report]') && warning.includes(text));
+  record(
+    `${label} 3. each drop warned`,
+    warned('position: fixed') && warned('background-image') && warned('<img>'),
+    warnings.filter((warning) => warning.startsWith('[report]')).join(' | '),
+  );
+  record(`${label} 3. host page made no request to the exfil server`, hits.http.length === 0, hits.http.join(', '));
+
+  // The `var()` bypass found in review is dropped by the filter too.
+  const varPosition = await page
+    .locator('#report [title="bad-var"]')
+    .evaluate((element) => getComputedStyle(element).position);
+  record(
+    `${label} 3. var() resolving to fixed is dropped`,
+    varPosition !== 'fixed' && warned('position: var(--x, fixed)'),
+    varPosition,
+  );
+
+  // `contain: paint` on #report is the main defense: even a fixed element that got past the filter stays in the
+  // report's box. Planted directly by the host, so this tests the container, not the filter.
+  const containment = await page.evaluate(() => {
+    const container = document.getElementById('report');
+    const planted = document.createElement('div');
+    planted.style.cssText = 'position: fixed; inset: 0; z-index: 99999';
+    container.append(planted);
+    const box = planted.getBoundingClientRect();
+    const frame = container.getBoundingClientRect();
+    planted.remove();
+    return {
+      inside: box.top >= frame.top && box.left >= frame.left && box.right <= frame.right && box.bottom <= frame.bottom,
+      box: [box.top, box.left, box.width, box.height].map(Math.round),
+      viewport: [innerWidth, innerHeight],
+    };
+  });
+  record(
+    `${label} 3. contain: paint keeps a fixed element in the report's box`,
+    containment.inside,
+    JSON.stringify(containment),
+  );
+
+  // Check 4 goes here.
 
   await page.close();
 }
