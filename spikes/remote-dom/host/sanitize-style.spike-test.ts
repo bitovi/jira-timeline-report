@@ -60,9 +60,11 @@ describe('sanitizeStyle', () => {
 
   it('drops names that are style-object members rather than CSS properties', () => {
     const warn = vi.fn();
-    expect(sanitizeStyle('css-text: position:fixed; set-property: x; length: 1; color: red', warn)).toEqual({
+    expect(
+      sanitizeStyle('css-text: position:fixed; set-property: x; length: 1; has-own-property: x; color: red', warn),
+    ).toEqual({
       color: 'red',
     });
-    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledTimes(4);
   });
 });
