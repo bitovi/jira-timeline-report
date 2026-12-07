@@ -1,8 +1,9 @@
 // Opens a saved custom report in the local app and reports what it rendered (spec/045).
 //
-// Drives the Chrome from launch-chrome.sh. The report runs in an opaque-origin frame, so
-// `iframe.contentDocument` is null and Playwright's connectOverCDP doesn't see the frame; this
-// evaluates inside it through the frame's own CDP target instead.
+// Drives the Chrome from launch-chrome.sh. The report runs in an opaque-origin `srcdoc` frame inside
+// the report frame page (served by the auth server), so `iframe.contentDocument` is null and
+// Playwright's connectOverCDP doesn't see it; this evaluates inside it over CDP instead
+// (report-frame-cdp.mjs).
 //
 // Usage:
 //   node scripts/custom-reports/inspect-report.mjs --report <saved report id>
@@ -10,6 +11,7 @@
 //        [--app http://localhost:5173] [--port 9333] [--timeout 30000]
 // Prints JSON: { url, header, messages, frame: { origin, text, eval } }. Exits 1 if nothing ran.
 import { chromium } from '@playwright/test';
+import { evaluateInReport, findReportFrameTarget } from './report-frame-cdp.mjs';
 
 const args = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -28,31 +30,6 @@ if (!reportId) {
 const cdpBase = `http://127.0.0.1:${port}`;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function evaluateInTarget(target, expression) {
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    ws.onopen = resolve;
-    ws.onerror = reject;
-  });
-  const reply = await new Promise((resolve) => {
-    ws.onmessage = (event) => {
-      const message = JSON.parse(event.data);
-      if (message.id === 1) resolve(message);
-    };
-    ws.send(
-      JSON.stringify({
-        id: 1,
-        method: 'Runtime.evaluate',
-        params: { expression, returnByValue: true, awaitPromise: true },
-      }),
-    );
-  });
-  ws.close();
-  const { result, exceptionDetails } = reply.result ?? {};
-  if (exceptionDetails) return { error: exceptionDetails.exception?.description ?? exceptionDetails.text };
-  return result?.value;
-}
-
 let browser;
 try {
   browser = await chromium.connectOverCDP(cdpBase);
@@ -67,7 +44,7 @@ await page.goto(url);
 
 // The header line, or one of the report's own messages, appears once the file lookup settles.
 const settled =
-  /report\.html from|Attach a report\.html|Custom reports need|Save this report first|could not|tried to leave/i;
+  /report\.html from|Attach a report\.html|Custom reports need|Save this report first|could not|tried to leave|Chrome or Edge/i;
 let messages = [];
 for (const end = Date.now() + timeout; Date.now() < end; await sleep(500)) {
   messages = await page.getByText(settled).allInnerTexts();
@@ -75,24 +52,25 @@ for (const end = Date.now() + timeout; Date.now() < end; await sleep(500)) {
 }
 const header = messages.find((text) => /report\.html from/.test(text)) ?? null;
 
-// The report frame is its own CDP target (out-of-process), a child of this page's target.
+// The frame page is a CDP target of this page; the report runs in a child frame of it, which exists
+// only once the page has checked the browser and the app has sent the report. Waits for the report to
+// draw something (it gets its issues just after it loads), or uses what it has at the timeout.
 let frame = null;
+let target = null;
 if (header) {
   const session = await context.newCDPSession(page);
   const { targetInfo } = await session.send('Target.getTargetInfo');
   for (const end = Date.now() + timeout; Date.now() < end; await sleep(500)) {
-    const targets = await (await fetch(`${cdpBase}/json/list`)).json();
-    const target = targets.find(
-      (t) => t.type === 'iframe' && t.url === 'about:srcdoc' && (!t.parentId || t.parentId === targetInfo.targetId),
-    );
-    if (target) {
-      frame = await evaluateInTarget(
-        target,
-        '({ origin: self.origin, text: document.body ? document.body.innerText : "" })',
-      );
-      if (args.eval) frame.eval = await evaluateInTarget(target, args.eval);
-      break;
-    }
+    target = await findReportFrameTarget(cdpBase, targetInfo.targetId);
+    const found =
+      target &&
+      (await evaluateInReport(target, '({ origin: self.origin, text: document.body ? document.body.innerText : "" })'));
+    if (found) frame = found.error ? { error: found.error } : found.value;
+    if (frame && (frame.error || frame.text)) break;
+  }
+  if (frame && args.eval) {
+    const evaluated = await evaluateInReport(target, args.eval);
+    frame.eval = evaluated?.error ? { error: evaluated.error } : evaluated?.value;
   }
 }
 

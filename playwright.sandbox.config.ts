@@ -2,7 +2,11 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * The custom-report sandbox regression test (spec/045): no Jira, no login. Vite serves a harness page
- * that mounts reports with the real host code. `npm run test:sandbox`; CI runs `--project=chromium`.
+ * that mounts reports with the real host code. `npm run test:sandbox`; CI runs `--project=chrome`.
+ *
+ * Reports only run in Chromium 158+ with `Connection-Allowlist` enforced, so the Chromium project is
+ * stable Chrome (`npx playwright install chrome`), not Playwright's Chrome for Testing build: that
+ * gets no staged feature rollouts and, at 156, crashes on WebRTC under the header.
  */
 export default defineConfig({
   testDir: './playwright/sandbox',
@@ -18,7 +22,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],

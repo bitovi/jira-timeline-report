@@ -16,9 +16,11 @@ Atlassian MCP; the user just opens the saved report.
 
 - Atlassian MCP connected; `cloudId` = `bitovi-training.atlassian.net`. A 401 means the user must
   restart the MCP server and sign in again.
-- App running: `npm run dev` → http://localhost:5173.
-- Browser: `scripts/custom-reports/launch-chrome.sh`, then the **user** logs in to Jira in that
-  window once (the profile keeps it). Playwright MCP's own browser can't see the report frame.
+- App running: `npm run dev` → http://localhost:5173. The auth server it starts (:3000) serves
+  `/report-frame`, the page reports run inside; without it reports show "didn't load".
+- Browser: `scripts/custom-reports/launch-chrome.sh` (Chrome **158+**; other browsers are refused), then
+  the **user** logs in to Jira in that window once (the profile keeps it). Playwright MCP's own browser
+  can't see the report frame.
 
 ## Steps
 
@@ -70,6 +72,7 @@ Atlassian MCP; the user just opens the saved report.
 | Mistake                                                  | Fix                                                                                                    |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Reading `iframe.contentDocument` / Playwright `frames()` | Opaque origin: null / invisible. Use `inspect-report.mjs`.                                             |
+| "Open this report in Chrome or Edge, version 158…"       | Use Chrome/Edge 158+ (`launch-chrome.sh`); Firefox, Safari and older Chromium can't isolate reports.   |
 | Turning on a flag to "enable" the report                 | `?report=<id>` renders without it; the site's `customReport` feature only adds Custom to the dropdown. |
 | Updating by editing the old attachment                   | Upload a new `report.html`; newest wins.                                                               |
 | `fields.summary`                                         | `fields.Summary` (display names).                                                                      |
