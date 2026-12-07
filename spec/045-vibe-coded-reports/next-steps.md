@@ -101,6 +101,9 @@ including a known-failing `stats-analyzer.test.ts` — another reason not to bui
    the bridge exists? A report needs `getContext` to run roll-ups either way.
 5. **Embedding custom reports in a Report of Reports** — wanted? Needs per-child saved-report ids and one
    frame per child.
+6. **Render reports in the app page with Remote DOM?** Report code stays in the sandbox; its output is
+   rendered by the host as real Atlaskit and sanitized HTML. Idea only:
+   [remote-dom-rendering.md](./remote-dom-rendering.md).
 
 ## 5. Next steps (in order)
 
