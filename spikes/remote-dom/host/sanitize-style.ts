@@ -7,9 +7,24 @@
  * blocked, which is safe.
  */
 const PROPERTY_NAME = /^(--)?[a-z][a-z0-9-]*$/;
-// Functions that fetch (`-webkit-image-set` matches via `image-set`), plus backslashes: CSS escapes can spell
-// `url(` as `u\72l(`.
-const LOADS_RESOURCE = /\b(?:url|image-set|image|src|expression|element|paint|cross-fade)\s*\(|-moz-binding|\\/i;
+// React assigns styles as `style[name] = value`. These names are style-object members, not CSS properties:
+// `cssText` would replace the element's whole inline style, and overwriting a method crashes React's next update.
+const NOT_PROPERTIES = new Set([
+  'css-text',
+  'length',
+  'parent-rule',
+  'item',
+  'get-property-value',
+  'get-property-priority',
+  'set-property',
+  'remove-property',
+]);
+// Functions that fetch (`-webkit-image-set` matches via `image-set`), backslashes (CSS escapes can spell `url(` as
+// `u\72l(`), and comments (they vanish when the value is parsed: `position: /**/fixed`).
+const UNSAFE_VALUE = /\b(?:url|image-set|image|src|expression|element|paint|cross-fade)\s*\(|-moz-binding|\\|\/\*/i;
+// `fixed` would cover the app, and `var()` can resolve to it, so plain keywords only. The report container's
+// `contain: paint` is the main defense; this is the backup.
+const POSITIONS = /^(static|relative|absolute|sticky)$/i;
 
 function toCamel(name: string): string {
   return name.startsWith('--') ? name : name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
@@ -23,11 +38,11 @@ export function sanitizeStyle(text: string, warn: (message: string) => void): Re
     const colon = declaration.indexOf(':');
     const name = colon === -1 ? '' : declaration.slice(0, colon).trim().toLowerCase();
     const value = colon === -1 ? '' : declaration.slice(colon + 1).trim();
-    if (!PROPERTY_NAME.test(name) || !value) {
+    if (!PROPERTY_NAME.test(name) || NOT_PROPERTIES.has(name) || !value) {
       warn(`dropped style "${declaration}"`);
       continue;
     }
-    if (LOADS_RESOURCE.test(value) || (name === 'position' && /^fixed\b/i.test(value))) {
+    if (UNSAFE_VALUE.test(value) || (name === 'position' && !POSITIONS.test(value))) {
       warn(`dropped style ${name}: ${value}`);
       continue;
     }
