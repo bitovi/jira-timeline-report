@@ -4,6 +4,8 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 import http from 'node:http';
 import net from 'node:net';
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { EXFIL_HTTP_PORT, EXFIL_TCP_PORT, HOST_PORT } from './config.mjs';
 
@@ -188,6 +190,65 @@ await checkWorkerMode('relay', 'unprotected');
       () => false,
     );
   record('[iframe, protected] 5. iframe mode renders example report.html', status === 'ready' && shown, error ?? '');
+  await page.close();
+}
+
+// Measurements (not pass/fail).
+const fileUrl = (path) => new URL(path, import.meta.url);
+const bundle = readFileSync(fileUrl('./dist/report-worker.js'));
+console.log(
+  `\nworker bundle: ${(bundle.length / 1024).toFixed(1)} kB, ${(gzipSync(bundle).length / 1024).toFixed(1)} kB gzipped`,
+);
+
+const lines = (path) => readFileSync(fileUrl(path), 'utf8').trimEnd().split('\n').length;
+console.log(
+  `lines: kit (both remote elements + wrappers) ${lines('./report/kit.ts')}, ` +
+    `Button ${lines('./host/adapters/Button.tsx')}, Lozenge ${lines('./host/adapters/Lozenge.tsx')}, ` +
+    `Div ${lines('./host/adapters/Div.tsx')} + sanitizer ${lines('./host/sanitize-style.ts')}`,
+);
+
+for (const transport of ['relay', 'port']) {
+  const { page, status } = await openHost(`mode=remote-dom-worker&transport=${transport}&frame=protected`);
+  if (status !== 'ready') continue;
+  await page.getByTestId('report-lozenge').first().waitFor();
+  // From the host click to the re-rendered lozenges in the DOM: host → frame → worker → React → back. Remote DOM's
+  // updates land in pieces (a 10 → 3 update can show 9 lozenges first), so time both the first change and the full
+  // re-render (target count and new label), and let each update settle before the next click.
+  const timing = await page.evaluate(async () => {
+    const container = document.getElementById('report');
+    const button = document.querySelector('[data-testid="report-button"]');
+    const count = () => container.querySelectorAll('[data-testid="report-lozenge"]').length;
+    const first = [];
+    const full = [];
+    for (let i = 0; i < 20; i++) {
+      const before = count();
+      const target = before === 10 ? 3 : 10;
+      const label = before === 10 ? /show all/i : /only blocked/i;
+      const start = performance.now();
+      await new Promise((resolve, reject) => {
+        const check = () => {
+          const now = performance.now() - start;
+          if (first.length === i && count() !== before) first.push(now);
+          if (count() === target && label.test(button.textContent)) {
+            observer.disconnect();
+            full.push(now);
+            resolve();
+          }
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(container, { childList: true, subtree: true, characterData: true });
+        setTimeout(() => reject(new Error(`click ${i}: no full re-render in 5 s (${count()} lozenges)`)), 5_000);
+        button.click();
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const median = (times) => [...times].sort((a, b) => a - b)[10];
+    return { first: median(first), full: median(full), max: Math.max(...full) };
+  });
+  console.log(
+    `click-to-render median (${transport}): ${timing.full.toFixed(1)} ms full re-render ` +
+      `(first change ${timing.first.toFixed(1)} ms, slowest ${timing.max.toFixed(1)} ms) over 20 clicks`,
+  );
   await page.close();
 }
 

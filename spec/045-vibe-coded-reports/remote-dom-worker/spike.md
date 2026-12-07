@@ -184,3 +184,67 @@ measurements, and a go/no-go recommendation.
 6. `custom-remote-dom-worker`: `mode` in the real `server/report-frame.js` and `src/report-sdk/host/mount.ts`;
    the kit as a package; the sanitizer attack suite in `playwright/sandbox/`.
 7. Update the `building-custom-reports` skill for both types.
+
+## Findings (7 Dec 2026, Chrome 158.0.8127.108)
+
+**Recommendation:** go. Questions 1–3 hold: all 37 checks pass in Chrome 158 for both transports, and the control run
+shows the network check can fail. The cost is small: 67 kB gzipped, about 2–3 ms per click, 14–16 lines per adapter.
+Review found bypasses of the style filter twice, so the sanitizer attack suite must pass before production.
+
+1. **Bridge.** Relay: works. The host needed a 13-line `ThreadMessageTarget` that wraps Remote DOM's messages as
+   `{ type: 'rd', data }`; the frame page forwards them both ways. Each message makes two hops. Port: works. The host's
+   `MessageChannel` port passes through the sandboxed, opaque-origin frame page into its `blob:` worker. It needed one
+   extra line: the host must call `port1.start()`, because `ThreadMessagePort` never does. Both carry Remote DOM's
+   function calls (the button's `click`) with no custom serialization. Preferred transport: **port**. After setup the
+   frame page never sees the report's traffic, and each message makes one hop. Its speed edge (2.0 ms vs 2.7 ms) is
+   within noise.
+2. **No network without the second iframe.** The worker tried `fetch`, a `WebSocket` and `RTCPeerConnection` against
+   local listeners. `protected`: `fetch` blocked (TypeError), 0 HTTP requests and 0 TCP connections, for relay and
+   port. `allowlist-only`: the same, 0 and 0. `unprotected` (control): `fetch` sent, 1 HTTP request, 1 TCP connection.
+   Only `Connection-Allowlist` differs between `allowlist-only` and `unprotected`, so the frame page's header alone
+   covers a `blob:` worker it starts. No second iframe is needed. WebRTC: `RTCPeerConnection` is undefined in Chrome's
+   dedicated workers in every variant, the control included. That result comes from the API being absent in workers,
+   not from the header. The frame page's own WebRTC probe still guards the frame page. WebSocket: the probe reports
+   `error` in every variant, because the listener is plain TCP and the handshake never finishes. The TCP connection
+   count is the signal.
+3. **Both modes side by side.** iframe mode from the same frame page: works. `mode: 'iframe'` renders the example
+   `report.html` in iframe #2 (`srcdoc`), as today, after the same WebRTC probe. The only frame-page change for worker
+   mode is `worker-src blob:` in the CSP, which iframe mode gets too. The mode is picked per mount; the spike didn't
+   run both modes in one frame page at the same time.
+4. **Cost.** Worker bundle 205.3 kB (66.9 kB gzipped); Vite reports 210.2 kB / 68.6 kB in 1000-byte units. It holds
+   React, the Remote DOM polyfill, the kit and the report, and is inlined in the `mount` message. Click-to-render
+   median, from the host click to the full re-render (all lozenges and the new label), over 20 clicks: relay 2.7 ms,
+   port 2.0 ms. First DOM change: relay 2.0 ms, port 1.3 ms. Slowest click: relay 4.1 ms, port 7.5 ms. Load average
+   during the run: 3.1–3.4 (1 min), 12–13 (5 min), about 26 (15 min). Lines: kit 27 (both remote elements, React
+   wrappers and `defineKitElements`), Button 15, Lozenge 14, Div 16 + sanitizer 53. Each adapter also takes one line
+   in the host's component map. Shared plumbing, paid once: style shim 66, worker entry 76, host mount 82, frame
+   page 114.
+
+**Surprises and workarounds:**
+
+- Remote DOM's polyfill has no `element.style`, and plain elements are `Element`, not `HTMLElement`. A 66-line shim on
+  `Element` writes React's inline styles to the `style` attribute.
+- The host renderer throws on an element it has no renderer for. An allowlist map returns a renderer that drops the
+  element and warns.
+- Adapters call the report's callbacks with no arguments, because React's event object can't cross the thread.
+- React 18 clears its root container on the first commit. Rendering into `#report` removed the hidden frame iframe,
+  so the probe reply never came and the mount hung. React now renders into a child `div` of `#report`, so
+  `contain: paint` still applies.
+- `ThreadMessagePort` listens with `addEventListener` and never calls `port.start()`, so the worker's replies sat
+  queued. The host starts `port1` itself; the worker already started its port.
+- Review found three ways around the style filter: `position: var(--x, fixed)`, comments (`r/**/ed`), and names that
+  are style-object members, not CSS properties (`css-text`, `set-property`, and `Object.prototype` names like
+  `has-own-property`, which React calls). Fixes: `position` accepts only `static`, `relative`, `absolute` and
+  `sticky`; any value with a comment is dropped; and member names are rejected. The member check is a denylist, so an
+  allowlist of CSS property names would be stricter.
+- `contain: paint` on `#report` works as the main defense: a `position: fixed; inset: 0` element planted in it took
+  `#report`'s 1230×200 box, not the 1280×720 viewport.
+- Remote DOM's updates reach the host in pieces: a 10 → 3 update can show 9 lozenges first. The planned latency code
+  stopped at the first change and clicked again mid-update, which gave 0.5–0.6 ms and hung in one probe run.
+  `check.mjs` now waits for the full re-render and lets each update settle before the next click.
+- Type-only: the kit lacks an `HTMLElementTagNameMap` entry for `ui-button` and `ui-lozenge`, so
+  `createRemoteComponent` and `onClick` don't type-check under strict `tsc`. The build strips types and the code runs.
+  Fix it if the kit becomes a package.
+
+**Next:** sanitizer attack suite (remote-dom-rendering.md § Proving it, step 2), then a production design covering
+the follow-ups above.
