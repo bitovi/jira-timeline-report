@@ -102,8 +102,12 @@ including a known-failing `stats-analyzer.test.ts` — another reason not to bui
 5. **Embedding custom reports in a Report of Reports** — wanted? Needs per-child saved-report ids and one
    frame per child.
 6. **Render reports in the app page with Remote DOM?** Report code stays in the sandbox; its output is
-   rendered by the host as real Atlaskit and sanitized HTML. Idea only:
-   [remote-dom-rendering.md](./remote-dom-rendering.md).
+   rendered by the host as real Atlaskit and sanitized HTML. Idea: [remote-dom-rendering.md](./remote-dom-rendering.md).
+   **Spiked 7 Dec, go recommended** (branch `045-remote-dom-spike`): design, plan and Findings in
+   [remote-dom-worker/spike.md](./remote-dom-worker/spike.md). Decided there: two report types, `custom-iframe`
+   (today's, needs COOP and the app's COOP check) and `custom-remote-dom-worker` (worker started directly by
+   `/report-frame`, no second iframe, no COOP needed), each behind its own feature flag. Next: the sanitizer attack
+   suite listed under Findings → "Next", then a production design.
 
 ## 5. Next steps (in order)
 

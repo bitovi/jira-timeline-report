@@ -1,8 +1,10 @@
 # spec/045 — Idea: render custom reports in the app page with Remote DOM
 
-Status: **idea, not decided** (6 Dec 2026). Nothing here is built or spiked. It changes the trust model
-(see [What changes in the trust model](#what-changes-in-the-trust-model)), so it needs a decision before
-any work.
+Status: **spiked, go recommended** (7 Dec 2026). The spike (branch `045-remote-dom-spike`, code in
+`spikes/remote-dom/`) ran report code in a worker started by `/report-frame` and drew it in the host page as real
+Atlaskit; results and what's still unproven are in [remote-dom-worker/spike.md § Findings](./remote-dom-worker/spike.md#findings-7-dec-2026-chrome-1580812710).
+It changes the trust model (see [What changes in the trust model](#what-changes-in-the-trust-model)); production
+work is gated on the sanitizer attack suite listed there under "Next".
 
 ## Summary
 
