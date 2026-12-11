@@ -6,9 +6,11 @@ import React, { Suspense, useEffect, useState } from 'react';
 import SectionMessage from '@atlaskit/section-message';
 
 import { useCanObservable } from '../../hooks/useCanObservable';
-import { REPORT_FILENAME } from '../../../report-sdk/host';
+import { REPORT_FILENAME, extractWorkerCode, readFileDeclaration } from '../../../report-sdk/host';
+import { useFeatures } from '../../services/features';
 import { useReportFile } from './useReportFile';
 import { SandboxedReport } from './SandboxedReport';
+import { WorkerReport } from './WorkerReport';
 
 /** `rawIssuesRequestData` on routeData: the raw issues the report's Sources load. */
 export interface RawIssuesRequestData {
@@ -112,7 +114,47 @@ const CustomReportFile: FC<{ reportId: string; issues: unknown[] | undefined }> 
         {attachment.author?.displayName ? `, uploaded by ${attachment.author.displayName}` : ''}
         {Number.isNaN(uploaded.getTime()) ? '' : ` on ${uploaded.toLocaleString()}`}
       </p>
-      <SandboxedReport html={file.html} issues={issues} />
+      <ReportRunner html={file.html} issues={issues} />
     </div>
   );
+};
+
+/** Runs the file the way its declaration says: in its own frame, or as a worker drawn in this page. */
+const ReportRunner: FC<{ html: string; issues: unknown[] | undefined }> = ({ html, issues }) => {
+  let render: ReturnType<typeof readFileDeclaration>['render'];
+  try {
+    render = readFileDeclaration(html).render;
+  } catch (error) {
+    return (
+      <SectionMessage title="The custom report could not run" appearance="error">
+        {error instanceof Error ? error.message : String(error)}
+      </SectionMessage>
+    );
+  }
+
+  if (render === 'iframe') return <SandboxedReport html={html} issues={issues} />;
+  return <WorkerReportRunner html={html} issues={issues} />;
+};
+
+/** Worker reports are behind the `customReportWorker` feature flag. */
+const WorkerReportRunner: FC<{ html: string; issues: unknown[] | undefined }> = ({ html, issues }) => {
+  const { customReportWorker } = useFeatures();
+  if (!customReportWorker) {
+    return (
+      <SectionMessage title="Worker reports are turned off">
+        This <code>{REPORT_FILENAME}</code> was built for the worker sandbox. Turn on “Custom reports: worker mode” in
+        Settings → Features to run it.
+      </SectionMessage>
+    );
+  }
+
+  const code = extractWorkerCode(html);
+  if (!code) {
+    return (
+      <SectionMessage title="The custom report could not run" appearance="error">
+        This <code>{REPORT_FILENAME}</code> says it is a worker report but has no <code>#report-worker</code> script.
+      </SectionMessage>
+    );
+  }
+  return <WorkerReport code={code} issues={issues} />;
 };

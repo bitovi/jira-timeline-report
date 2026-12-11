@@ -98,9 +98,72 @@ interface ProbeMessage {
  * Messages are only accepted from the frame page's window, and go to it with target origin `'*'`
  * because a sandboxed frame's origin is opaque (`"null"`).
  */
-export function mountReport(
+export function mountReport(container: HTMLElement, html: string, options: MountReportOptions): MountedReport {
+  let pending: unknown[] | undefined;
+  const frame = openReportFrame(container, options, {
+    style: 'display:block;width:100%;height:75vh;border:0;background:#fff',
+    start(post) {
+      post({ type: 'mount', srcdoc: buildReportDocument(html) });
+      if (pending) post({ type: 'issues', bridge: BRIDGE_VERSION, issues: pending } satisfies IssuesMessage);
+    },
+  });
+
+  return {
+    iframe: frame.iframe,
+    sendIssues(issues) {
+      pending = issues;
+      if (frame.isRunning()) frame.post({ type: 'issues', bridge: BRIDGE_VERSION, issues } satisfies IssuesMessage);
+    },
+    destroy: frame.destroy,
+  };
+}
+
+export interface MountedWorkerReport {
+  /** The frame page's iframe (hidden); the report runs as a worker started by it. */
+  iframe: HTMLIFrameElement;
+  destroy(): void;
+}
+
+export interface MountWorkerReportOptions extends MountReportOptions {
+  /**
+   * Called once the frame page has passed the network check and started the worker, with this end of
+   * the only channel to it. Everything else (Remote DOM's traffic, issues) goes over this port.
+   */
+  onConnect: (port: MessagePort) => void;
+}
+
+/**
+ * Runs `code` as a worker report (spec/045 remote-dom-worker): the frame page, after the same network
+ * check as {@link mountReport}, starts `code` as a `blob:` worker and hands it one end of a
+ * `MessageChannel`; the other end goes to `onConnect`. The worker inherits the frame page's
+ * `Connection-Allowlist` and CSP. It isn't a window, so a page with a handle to this tab can't reach it.
+ */
+export function mountWorkerReport(
   container: HTMLElement,
-  html: string,
+  code: string,
+  { onConnect, ...options }: MountWorkerReportOptions,
+): MountedWorkerReport {
+  const frame = openReportFrame(container, options, {
+    style: 'display:none',
+    start(post) {
+      const channel = new MessageChannel();
+      post({ type: 'mount', mode: 'remote-dom-worker', code }, [channel.port2]);
+      onConnect(channel.port1);
+    },
+  });
+  return { iframe: frame.iframe, destroy: frame.destroy };
+}
+
+interface ReportFrame {
+  iframe: HTMLIFrameElement;
+  post(message: unknown, transfer?: Transferable[]): void;
+  isRunning(): boolean;
+  destroy(): void;
+}
+
+/** Frames the report frame page and calls `start` once it has proven it has no network (see `mountReport`). */
+function openReportFrame(
+  container: HTMLElement,
   {
     frameUrl,
     onError = () => {},
@@ -108,11 +171,12 @@ export function mountReport(
     countLocalCandidates: control = countLocalCandidates,
     chromiumVersion: version = chromiumVersion(),
   }: MountReportOptions,
-): MountedReport {
+  { style, start }: { style: string; start: (post: ReportFrame['post']) => void },
+): ReportFrame {
   const iframe = document.createElement('iframe');
   if (version === null || version < MIN_CHROMIUM_VERSION) {
     onError(new Error(UNSUPPORTED_MESSAGE));
-    return { iframe, sendIssues: () => {}, destroy: () => {} };
+    return { iframe, post: () => {}, isRunning: () => false, destroy: () => {} };
   }
   // No allow-same-origin => opaque origin: no access to the app's storage, cookies or DOM. And no
   // allow-top-navigation, allow-popups, allow-forms, allow-modals or allow-downloads. The report's
@@ -120,19 +184,19 @@ export function mountReport(
   iframe.setAttribute('sandbox', 'allow-scripts');
   iframe.setAttribute('referrerpolicy', 'no-referrer');
   iframe.setAttribute('title', 'Custom report');
-  iframe.style.cssText = 'display:block;width:100%;height:75vh;border:0;background:#fff';
+  iframe.style.cssText = style;
   iframe.src = frameUrl;
 
   let alive = true;
   let running = false;
   let loads = 0;
-  let pending: unknown[] | undefined;
   let probe: ProbeMessage | undefined;
   let controlCandidates: number | undefined;
 
-  const post = (message: unknown) => {
+  const post = (message: unknown, transfer?: Transferable[]) => {
     try {
-      iframe.contentWindow?.postMessage(message, '*');
+      if (transfer) iframe.contentWindow?.postMessage(message, '*', transfer);
+      else iframe.contentWindow?.postMessage(message, '*');
     } catch (error) {
       onError(error instanceof Error ? error : new Error(String(error)));
     }
@@ -157,8 +221,7 @@ export function mountReport(
       return;
     }
     running = true;
-    post({ type: 'mount', srcdoc: buildReportDocument(html) });
-    if (pending) post({ type: 'issues', bridge: BRIDGE_VERSION, issues: pending } satisfies IssuesMessage);
+    start(post);
   };
 
   const onMessage = (event: MessageEvent) => {
@@ -172,6 +235,8 @@ export function mountReport(
       decide();
     } else if (event.data.type === 'stopped') {
       stop(new Error('The report tried to leave its page, so it was stopped and no longer receives data.'));
+    } else if (event.data.type === 'error' && running) {
+      onError(new Error(`The report failed: ${String(event.data.message)}`));
     }
   };
 
@@ -209,12 +274,5 @@ export function mountReport(
     },
   );
 
-  return {
-    iframe,
-    sendIssues(issues) {
-      pending = issues;
-      if (alive && running) post({ type: 'issues', bridge: BRIDGE_VERSION, issues } satisfies IssuesMessage);
-    },
-    destroy,
-  };
+  return { iframe, post, isRunning: () => alive && running, destroy };
 }
