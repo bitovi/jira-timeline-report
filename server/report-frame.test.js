@@ -20,9 +20,10 @@ describe('serveReportFrame', () => {
     expect(headers['Connection-Allowlist']).toBe('()');
   });
 
-  // A srcdoc report inherits this page's CSP on top of its own, so they must allow the same things.
-  it('applies the report CSP', () => {
-    expect(serve().headers['Content-Security-Policy']).toBe(REPORT_CSP);
+  // A srcdoc report inherits this page's CSP on top of its own; the only addition is blob: workers, for
+  // worker reports, and the report's own `<meta>` CSP still forbids those inside an iframe report.
+  it('applies the report CSP, plus blob: workers', () => {
+    expect(serve().headers['Content-Security-Policy']).toBe(`${REPORT_CSP}; worker-src blob:`);
   });
 
   it('checks the network for as long as the app does', () => {

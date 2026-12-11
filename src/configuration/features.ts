@@ -56,6 +56,15 @@ export const nonReportsFeatures: Feature[] = [
     featureFlag: 'planningHealth',
     onByDefault: false,
   },
+  // Gates worker-mode custom reports: a `report.html` declaring `"render": "remote-dom-worker"` runs as a
+  // worker and draws in the app page as Atlaskit. Experimental: the host sanitizer hasn't had its attack
+  // suite yet. Iframe custom reports don't need it. See spec/045-vibe-coded-reports/remote-dom-worker.
+  {
+    name: 'Custom reports: worker mode (experimental)',
+    subtitle: 'Run custom reports built for the worker sandbox, drawn in the page with Atlaskit.',
+    featureFlag: 'customReportWorker',
+    onByDefault: false,
+  },
 ] as const;
 
 export const features = reports

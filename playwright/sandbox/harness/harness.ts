@@ -8,6 +8,7 @@
  */
 import { buildReportDocument, mountReport, type MountedReport } from '../../../src/report-sdk/host';
 import { SECRETS } from '../secrets';
+import { mountWorkerReport } from './worker-report';
 
 localStorage.setItem('accessToken', SECRETS.accessToken);
 document.cookie = `session=${SECRETS.cookie}`;
@@ -22,7 +23,7 @@ addEventListener('message', (event) => {
 
 const errors: string[] = [];
 const container = document.getElementById('frames')!;
-let report: MountedReport | undefined;
+let report: Pick<MountedReport, 'sendIssues' | 'destroy'> | undefined;
 
 const frame =
   new URLSearchParams(location.search).get('frame') === 'unprotected' ? 'report-frame-unprotected' : 'report-frame';
@@ -39,6 +40,20 @@ const harness = {
   mount(html: string) {
     replace();
     report = mountReport(container, html, { frameUrl, onError: (error) => errors.push(error.message) });
+  },
+  /** Mounts a worker report with the app's `WorkerReport` component; it draws in this page. */
+  mountWorker(html: string) {
+    replace();
+    const target = container.appendChild(document.createElement('div'));
+    target.id = 'worker-report';
+    const mounted = mountWorkerReport(target, html, frameUrl);
+    report = {
+      sendIssues: mounted.sendIssues,
+      destroy() {
+        mounted.destroy();
+        target.remove();
+      },
+    };
   },
   /**
    * Control only: the report document (CSP and prelude) in a frame on this page, as reports ran

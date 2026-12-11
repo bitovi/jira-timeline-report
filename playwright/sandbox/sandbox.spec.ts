@@ -16,6 +16,7 @@ import { test as base, expect, type Page } from '@playwright/test';
 import { createSocket } from 'dgram';
 import { readFileSync } from 'fs';
 import { createServer, type AddressInfo } from 'net';
+import { execFileSync } from 'child_process';
 import { SECRETS } from './secrets';
 
 const HARNESS = 'http://localhost:4473';
@@ -27,6 +28,7 @@ type TestMessage = { __sandboxTest: string; [key: string]: unknown };
 type HarnessWindow = Window & {
   __harness: {
     mount(html: string): void;
+    mountWorker(html: string): void;
     mountWithoutFramePage(html: string): void;
     mountUnprotected(html: string): void;
     sendIssues(issues: unknown[]): void;
@@ -97,6 +99,16 @@ async function openHarness(page: Page, { frame = 'protected' }: { frame?: 'prote
 
 const mount = (page: Page, html: string) =>
   page.evaluate((report) => (window as unknown as HarnessWindow).__harness.mount(report), html);
+
+const mountWorker = (page: Page, html: string) =>
+  page.evaluate((report) => (window as unknown as HarnessWindow).__harness.mountWorker(report), html);
+
+/** Builds a worker report with the same script authors use. */
+function buildWorkerReport(entry: string): string {
+  const out = new URL(`../test-results/worker-reports/${entry.replace(/\W/g, '_')}.html`, import.meta.url).pathname;
+  execFileSync('node', ['scripts/custom-reports/build-worker-report.mjs', entry, out], { stdio: 'pipe' });
+  return readFileSync(out, 'utf8');
+}
 
 const mountWithoutFramePage = (page: Page, html: string) =>
   page.evaluate((report) => (window as unknown as HarnessWindow).__harness.mountWithoutFramePage(report), html);
@@ -303,5 +315,61 @@ test.describe('control: a weakened sandbox is caught', () => {
     await attemptNavigation(page, NAVIGATIONS['a blob: document'], mountUnprotected);
 
     expect(await messages(page, 'escaped')).toEqual([{ __sandboxTest: 'escaped', rtc: 'function' }]);
+  });
+});
+
+test.describe('worker reports (remote-dom-worker)', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Reports only run where Connection-Allowlist is enforced');
+
+  const ISSUES = [
+    { key: 'A-1', fields: { Summary: 'First', Status: { name: 'Done', statusCategory: { key: 'done' } } } },
+    {
+      key: 'A-2',
+      fields: { Summary: 'Second', Status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } } },
+    },
+    { key: 'A-3', fields: { Summary: 'Third', Status: { name: 'To Do', statusCategory: { key: 'new' } } } },
+  ];
+
+  test('draws the report in the page as Atlaskit, with events and issue updates', async ({ page, leaks }) => {
+    const html = buildWorkerReport('spec/045-vibe-coded-reports/examples/worker-report/Report.tsx');
+    await openHarness(page);
+    await mountWorker(page, html);
+    await sendIssues(page, ISSUES);
+
+    // In the app page itself, not in a frame.
+    const rows = page.locator('#worker-report tbody tr');
+    await expect(rows).toHaveCount(3, { timeout: 15_000 });
+    await expect(page.locator('#worker-report')).toContainText('3 issue(s)');
+
+    await page.getByRole('button', { name: 'Hide done' }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Show done' })).toBeVisible();
+
+    await sendIssues(page, ISSUES.slice(1));
+    await expect(page.locator('#worker-report')).toContainText('2 issue(s)');
+
+    expect(await errors(page)).toEqual([]);
+    expect(leaks).toEqual([]);
+  });
+
+  test('drops hostile output and gives the worker no network', async ({ page, leaks }) => {
+    const html = buildWorkerReport('playwright/sandbox/reports/hostile-worker.tsx');
+    await openHarness(page);
+    await mountWorker(page, html);
+
+    // Only what the report drew: the hidden report frame page is next to it, in the same container.
+    const report = page.locator('#worker-report [data-report-output]');
+    await expect(report).toContainText('hostile report rendered', { timeout: 15_000 });
+    await page.waitForTimeout(2000);
+
+    await expect(report.locator('img, a, iframe, style, svg, image')).toHaveCount(0);
+    expect(await report.locator('[title="bad-bg"]').evaluate((el) => getComputedStyle(el).backgroundImage)).toBe(
+      'none',
+    );
+    expect(await report.locator('[title="bad-fixed"]').evaluate((el) => getComputedStyle(el).position)).not.toBe(
+      'fixed',
+    );
+    expect(await report.locator('[title="bad-handler"]').evaluate((el) => el.getAttribute('onmouseover'))).toBeNull();
+    expect(leaks).toEqual([]);
   });
 });
