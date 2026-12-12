@@ -63,7 +63,7 @@ const NO_DERIVED_ISSUES_OBS: CanObservable<AncestorRef[]> = {
 };
 
 /** Fixed width (px) of the group-label gutter column, shown when grouping is active. */
-const GUTTER_WIDTH_PX = 160;
+const GUTTER_WIDTH_PX = 200;
 
 export interface ScatterTimelineProps {
   /** Primary issues/releases to plot. */

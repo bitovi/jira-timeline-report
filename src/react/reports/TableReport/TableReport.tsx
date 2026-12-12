@@ -307,6 +307,11 @@ const FROZEN_COL2_W = 120;
 // "Across cols" two-row header so both rows stack and stay visible on vertical scroll. Matches the
 // p-2 (8px top+bottom) padding plus a ~1rem line box.
 const HEADER_ROW_H = 37;
+// Cross-tab ("then") only: a faint vertical rule on the right edge of the LAST frozen column, marking
+// where the frozen labels end and the horizontally-scrolling cells begin. A box-shadow rather than border-right: with
+// border-collapse:collapse the table owns the borders, so a border on a sticky cell stays behind when
+// the cell sticks — the inset shadow is painted by the cell itself and moves with it.
+const FROZEN_EDGE: React.CSSProperties = { boxShadow: 'inset -1px 0 0 #dfe1e6' };
 
 /** Header cell that sticks to the top on vertical scroll. */
 const stickyHeaderStyle = (extra?: React.CSSProperties): React.CSSProperties => ({
@@ -365,31 +370,30 @@ const HierarchySortGlyph: React.FC = () => (
 );
 
 const TABLE_STYLES = `
-/* Sticky headers against the DOCUMENT scroll (like the Gantt chart / the sticky report footer), NOT
-   a nested scroll area -- so the whole page keeps scrolling with a single scrollbar.
+/* The table wrapper is its OWN scroll container, in both axes. The shell gives the Table report the
+   viewport's leftover height (REPORT_TYPES_FILLING_HEIGHT in TimelineReport) and the report root is a
+   flex column, so this wrapper shrinks to fit that height (flex: 0 1 auto + min-height: 0) and
+   scrolls itself instead of the page. A table that fits stays its natural size.
 
-   The trick: this wrapper must NOT be a scroll container. Any element that scrolls horizontally
-   (overflow-x:auto) is, per the CSS spec, also a scroll container in the block axis (computed
-   overflow-y becomes auto) and therefore TRAPS descendant position:sticky in BOTH axes -- which is
-   why a bounded-height inner-scroll wrapper gives the dreaded double scrollbar. Setting
-   overflow:clip keeps the wrapper out of the way, so the sticky top:0 header cells + the
-   sticky-left frozen column stick to the nearest REAL scroll container: the app's .fullish-vh page
-   region (the same ancestor the report footer's sticky bottom-0 sticks to).
+   Scrolling the page instead (the previous design) moved the report controls and the Save /
+   Fullscreen buttons sideways with a wide table, and the sticky-left frozen columns pinned to the
+   padded page edge, so scrolled cells showed through in the gutter to their left. Inside this
+   wrapper, the sticky top:0 header and sticky left:0 frozen columns pin to its edges exactly.
 
-   Horizontal scrolling is then handled by that same page region (.fullish-vh is already a both-axis
-   scroll container): a table wider than the viewport overflows and the document scrolls sideways.
-   width:max-content + min-width:100% makes the bordered wrapper hug the table's real width
-   (full-width when it fits, growing when wider) so the border/rounded corners always wrap the whole
-   table instead of getting clipped at viewport width. In Storybook (no .fullish-vh) the nearest
-   scroll container is the iframe body, so it behaves the same there. */
+   Embedded in a Report of Reports there's no bounded height, so the wrapper grows to the table's
+   height and only scrolls horizontally. */
 [data-testid="table-report"] .overflow-x-auto {
   border: 1px solid #dfe1e6;
   border-radius: 8px;
   background: #fff;
-  /* clip (unlike hidden/auto) rounds the sticky cells' corners without becoming a scroll container. */
-  overflow: clip;
-  width: max-content;
-  min-width: 100%;
+  overflow: auto;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: 100%;
+}
+@media print {
+  /* On paper the table is as big as it needs to be; PrintReportButton scales it to the page. */
+  [data-testid="table-report"] .overflow-x-auto { overflow: visible; width: max-content; min-width: 100%; }
 }
 [data-testid="table-report"] table { border-collapse: collapse; width: 100%; font-size: 13px; }
 [data-testid="table-report"] thead th {
@@ -596,7 +600,7 @@ const CrossTabTable: React.FC<CrossTabTableProps> = ({
               <th
                 className="p-2 text-left font-semibold"
                 data-testid="table-crosstab-row-label"
-                style={stickyCornerStyle(0, 0, { width: FROZEN_COL1_W, minWidth: FROZEN_COL1_W })}
+                style={stickyCornerStyle(0, 0, { width: FROZEN_COL1_W, minWidth: FROZEN_COL1_W, ...FROZEN_EDGE })}
               >
                 {rowColumn.label}
               </th>
@@ -620,7 +624,7 @@ const CrossTabTable: React.FC<CrossTabTableProps> = ({
               >
                 <td
                   className="p-2 align-top font-semibold border-t border-neutral-301"
-                  style={frozenLabelStyle(0, { width: FROZEN_COL1_W, minWidth: FROZEN_COL1_W })}
+                  style={frozenLabelStyle(0, { width: FROZEN_COL1_W, minWidth: FROZEN_COL1_W, ...FROZEN_EDGE })}
                 >
                   {rowTitles[rowIdx]}
                   <span className="text-neutral-801 font-normal"> {countFor(rowKey)}</span>
@@ -654,7 +658,11 @@ const CrossTabTable: React.FC<CrossTabTableProps> = ({
               </th>
               <th
                 className="p-2 text-left font-semibold text-neutral-801"
-                style={stickyCornerStyle(FROZEN_COL1_W, 0, { width: FROZEN_COL2_W, minWidth: FROZEN_COL2_W })}
+                style={stickyCornerStyle(FROZEN_COL1_W, 0, {
+                  width: FROZEN_COL2_W,
+                  minWidth: FROZEN_COL2_W,
+                  ...FROZEN_EDGE,
+                })}
               >
                 Field
               </th>
@@ -690,7 +698,11 @@ const CrossTabTable: React.FC<CrossTabTableProps> = ({
                     )}
                     <td
                       className="p-2 align-top text-neutral-801"
-                      style={frozenLabelStyle(FROZEN_COL1_W, { width: FROZEN_COL2_W, minWidth: FROZEN_COL2_W })}
+                      style={frozenLabelStyle(FROZEN_COL1_W, {
+                        width: FROZEN_COL2_W,
+                        minWidth: FROZEN_COL2_W,
+                        ...FROZEN_EDGE,
+                      })}
                     >
                       {fieldName(measure)}
                     </td>
@@ -721,7 +733,7 @@ const CrossTabTable: React.FC<CrossTabTableProps> = ({
               rowSpan={2}
               className="p-2 text-left font-semibold align-bottom"
               data-testid="table-crosstab-row-label"
-              style={stickyCornerStyle(0, 0, { width: FROZEN_COL1_W, minWidth: FROZEN_COL1_W })}
+              style={stickyCornerStyle(0, 0, { width: FROZEN_COL1_W, minWidth: FROZEN_COL1_W, ...FROZEN_EDGE })}
             >
               {rowColumn.label}
             </th>
@@ -765,7 +777,7 @@ const CrossTabTable: React.FC<CrossTabTableProps> = ({
             >
               <td
                 className="p-2 align-top font-semibold"
-                style={frozenLabelStyle(0, { width: FROZEN_COL1_W, minWidth: FROZEN_COL1_W })}
+                style={frozenLabelStyle(0, { width: FROZEN_COL1_W, minWidth: FROZEN_COL1_W, ...FROZEN_EDGE })}
               >
                 {rowTitles[rowIdx]}
                 <span className="text-neutral-801 font-normal"> {countFor(rowKey)}</span>
@@ -1147,7 +1159,12 @@ const TableReportInner: React.FC<TableReportProps> = ({
 
   return (
     // Keep this div even with no classes on it — TABLE_STYLES below is scoped to its `data-testid`.
-    <div data-testid="table-report">
+    // A flex column so the table wrapper can shrink to the height the shell hands this report and
+    // scroll itself (see TABLE_STYLES). Inline rather than Tailwind: precompiled CSS (see above).
+    <div
+      data-testid="table-report"
+      style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0 }}
+    >
       <style>{TABLE_STYLES}</style>
       {/* The PRIMARY controls (Rows / Group by / 2D dimension / Fields axis / Add column) live in the
           shared Report-type control row via <TableReportControls /> — they write the same route-data
