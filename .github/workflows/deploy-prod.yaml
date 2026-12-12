@@ -187,6 +187,7 @@ jobs:
       # See the matching step in deploy-staging.yaml. Keep the CLI major the same in both.
       - name: Install Forge CLI
         run: |
+          sudo apt-get update
           sudo apt-get install -y libsecret-1-dev
           npm install --global @forge/cli@14
           forge settings set usage-analytics false

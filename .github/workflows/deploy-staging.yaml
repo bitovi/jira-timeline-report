@@ -157,9 +157,11 @@ jobs:
 
       # Global, never a devDependency. The CLI still pulls in `keytar` (a native module); libsecret
       # lets its compile fallback succeed when the prebuilt download times out. Keep the major in
-      # step with the one developers install locally.
+      # step with the one developers install locally. `apt-get update` first: the runner image's
+      # package lists go stale, and once Ubuntu supersedes a dependency the old .deb 404s.
       - name: Install Forge CLI
         run: |
+          sudo apt-get update
           sudo apt-get install -y libsecret-1-dev
           npm install --global @forge/cli@14
           forge settings set usage-analytics false
