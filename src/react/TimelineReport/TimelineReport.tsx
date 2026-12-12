@@ -46,9 +46,10 @@ import { CapacityOverrideApplier } from './components/CapacityOverrideApplier';
 const SELF_MANAGED_REPORT_TYPES = new Set(['report-of-reports']);
 
 // Reports that fill the viewport and scroll internally, instead of growing the page. Opt-in: every
-// other report assumes `.fullish-vh` is the scroll container (TableReport's frozen column sticks to
-// it, print.css un-clamps it), so clamping the report block globally would regress them.
-const REPORT_TYPES_FILLING_HEIGHT = new Set(['auto-scheduler']);
+// other report assumes `.fullish-vh` is the scroll container (print.css un-clamps it), so clamping
+// the report block globally would regress them. The Table scrolls inside its own bordered wrapper so
+// a wide cross-tab doesn't drag the report controls sideways with it.
+const REPORT_TYPES_FILLING_HEIGHT = new Set(['auto-scheduler', 'table']);
 
 // Every report type the shell can render. `registry.test.ts` pins these keys to `configuration/
 // reports.ts`, so anything outside this list is a key no build of this app ever had — or no longer
