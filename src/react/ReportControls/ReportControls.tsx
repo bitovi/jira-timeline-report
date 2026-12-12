@@ -212,6 +212,13 @@ export const ReportControlsWrapper: FC<{ children: ReactNode }> = ({ children })
 export const ReportControls: FC<Partial<FiltersProps>> = ({ rolledupAndRolledBackIssuesAndReleasesObs }) => {
   const [primaryReportType] = usePrimaryReportType();
 
+  // A custom report (spec/045-vibe-coded-reports) draws its own page from the raw issues its saved
+  // Sources load; none of the shared controls (report type, Report on, Compare to, filters, view
+  // settings) change what it shows. It's opened as a saved report, not configured here.
+  if (primaryReportType === 'custom') {
+    return null;
+  }
+
   // A report-of-reports has no JQL, issue type, or view settings of its own — its children render
   // as saved. Only the report-type selector applies. See spec/016-report-of-reports.
   if (primaryReportType === 'report-of-reports') {

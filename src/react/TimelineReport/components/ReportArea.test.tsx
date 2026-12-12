@@ -200,4 +200,25 @@ describe('<ReportArea>', () => {
       expect(screen.queryByTestId('report-block')).not.toBeInTheDocument();
     });
   });
+
+  // Custom reports read every loaded issue, so a "Report on" type that matches nothing isn't empty.
+  // See spec/045-vibe-coded-reports.
+  describe('ignoresPrimaryIssues', () => {
+    it('renders the report block when resolved with zero primary issues', () => {
+      renderArea({ status: 'resolved' }, { primaryIssuesCount: 0, ignoresPrimaryIssues: true });
+      expect(screen.getByTestId('report-block')).toBeInTheDocument();
+      expect(screen.queryByText(/issues of type/)).not.toBeInTheDocument();
+    });
+
+    it('still waits for the request', () => {
+      renderArea({ status: 'pending' }, { primaryIssuesCount: 0, ignoresPrimaryIssues: true });
+      expect(screen.queryByTestId('report-block')).not.toBeInTheDocument();
+    });
+
+    it('still asks for sources when there is no JQL', () => {
+      renderArea({ status: 'idle' }, { jql: '', primaryIssuesCount: 0, ignoresPrimaryIssues: true });
+      expect(screen.getByTestId('home')).toBeInTheDocument();
+      expect(screen.queryByTestId('report-block')).not.toBeInTheDocument();
+    });
+  });
 });

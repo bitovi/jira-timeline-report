@@ -399,6 +399,34 @@ describe('calculateReportStatuses', () => {
     expect(status.rollupStatuses.qa.status).toBe('behind');
     expect(status.rollupStatuses.qa.lastPeriod).toEqual({ due: lastPeriodDue, issueKeys: ['qa-epic'] });
   });
+
+  it('compares due dates after rounding them to `roundTo`', () => {
+    // Slipped two weeks, but within the same month.
+    const due = new Date(new Date().getFullYear() + 1, 0, 15);
+    const lastPeriodDue = new Date(new Date().getFullYear() + 1, 0, 1);
+    const input = [
+      {
+        key: 'epic',
+        issueLastPeriod: {
+          rollupDates: { due: lastPeriodDue },
+          workTypeRollups: { self: {}, children: {} },
+        },
+        rollupDates: { due },
+        workTypeRollups: { self: {}, combined: {}, children: {} },
+      },
+    ] as unknown as IssueOrReleaseForWorkStatus[];
+
+    const when = new Date(2024, 0, 1);
+    const [byDay] = calculateReportStatuses(input, when);
+    const [byMonth] = calculateReportStatuses(input, when, 'month');
+    const [unknownKey] = calculateReportStatuses(input, when, 'not-a-rounding');
+
+    expect(byDay.rollupStatuses.rollup.status).toBe('behind');
+    // Both dates round to the end of January, so nothing moved at month granularity.
+    expect(byMonth.rollupStatuses.rollup.status).toBe('ontrack');
+    // Unknown keys fall back to day rounding.
+    expect(unknownKey.rollupStatuses.rollup.status).toBe('behind');
+  });
 });
 
 describe('calculateNewlyFlags', () => {

@@ -277,5 +277,6 @@ export const createSpaceReportsBackend = (
     // A space needs no initialization — unlike the web build's configuration issue, the user
     // nominated an existing one and the pointer was only written once it was confirmed reachable.
     canWrite: async () => true,
+    workItemKey: findIssueKey,
   };
 };

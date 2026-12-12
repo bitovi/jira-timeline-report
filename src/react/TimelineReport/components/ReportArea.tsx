@@ -24,6 +24,12 @@ export interface ReportAreaProps {
    */
   selfManagesData?: boolean;
   /**
+   * The report reads every loaded issue rather than the "Report on" primaries, so it renders as soon
+   * as the request resolves — even with zero primaries — and handles "no issues" itself. Set for
+   * `custom` (spec/045-vibe-coded-reports). The JQL and loading gates still apply.
+   */
+  ignoresPrimaryIssues?: boolean;
+  /**
    * The raw report type the config asked for, when this build has no entry for it (see
    * `unsupportedReportType.ts`). Takes precedence over every other view state: the report type is
    * dead whatever the request does, so saying so must not wait on data that would only produce the
@@ -100,6 +106,7 @@ export const ReportArea: FC<ReportAreaProps> = ({
   primaryIssueType,
   primaryIssuesCount,
   selfManagesData = false,
+  ignoresPrimaryIssues = false,
   unsupportedReportType,
   fillsHeight = false,
   home,
@@ -112,6 +119,7 @@ export const ReportArea: FC<ReportAreaProps> = ({
   const resolved = status === 'resolved';
   const pending = status === 'pending';
   const rejected = status === 'rejected';
+  const hasData = primaryIssuesCount > 0 || ignoresPrimaryIssues;
 
   if (unsupportedReportType) {
     return <UnsupportedReportTypeMessage reportType={unsupportedReportType} />;
@@ -122,7 +130,7 @@ export const ReportArea: FC<ReportAreaProps> = ({
       {isShowingHome({ jql, isLoggedIn, selfManagesData, startedReport }) && home}
       {isShowingSetup({ jql, isLoggedIn, selfManagesData, startedReport }) && setup}
 
-      {((selfManagesData && !rejected) || (resolved && primaryIssuesCount > 0)) && (
+      {((selfManagesData && !rejected) || (resolved && hasData)) && (
         // `report-font-scope` confines the Theme panel's font choice to the report block. It sits
         // here rather than higher up because everything above — nav, sidebar, saved reports, report
         // controls — is app chrome and keeps the default stack. See src/css/fonts.css.
@@ -135,7 +143,7 @@ export const ReportArea: FC<ReportAreaProps> = ({
         </div>
       )}
 
-      {!selfManagesData && resolved && primaryIssuesCount === 0 && (
+      {!selfManagesData && resolved && !hasData && (
         <EmptyResultMessage primaryIssueType={primaryIssueType} onOpenSources={onOpenSources} />
       )}
 

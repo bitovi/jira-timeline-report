@@ -7,10 +7,21 @@ import { WithWarningIssues } from '../../rollup/warning-issues/warning-issues';
 import { notEmpty } from '../../shared/helpers';
 import { DateAndIssueKeys, WithWorkTypeRollups } from '../work-type/work-type';
 
-//!! This breaks the "clean" jira folder.  We should probably give these as arguments.
-import { roundDateByRoundToParam } from '../../../canjs/routing/utils/round.js';
+import { roundDate } from '../../../utils/date/round.js';
 
 const workTypeWithChildren = ['children', ...workTypes] as const;
+
+type DateRounder = (date: Date) => Date;
+const roundStrategies = roundDate as Record<string, { start: DateRounder; end: DateRounder }>;
+
+/**
+ * End-of-period rounding for `roundTo` ("day", "week", "month", "quarter", "halfQuarter"). Taken as a
+ * parameter rather than read from `routeData` so this module stays free of app routing state and can
+ * run inside the custom-report sandbox (spec/045). Unknown keys fall back to `day` (no rounding).
+ */
+function roundEnd(roundTo: string): DateRounder {
+  return roundStrategies[roundTo]?.end ?? roundStrategies.day.end;
+}
 const WIGGLE_ROOM = 0;
 
 type PeriodStatus = {
@@ -91,13 +102,14 @@ export function calculateReportStatuses<
     WithBlockedStatuses &
     WithWarningIssues &
     WithIssueLastPeriod<WithDateRollup & WithWorkTypeRollups>,
->(issues: IssueOrRelease<T>[], when: Date): IssueOrRelease<T & WithRollupStatus>[] {
+>(issues: IssueOrRelease<T>[], when: Date, roundTo: string = 'day'): IssueOrRelease<T & WithRollupStatus>[] {
   const getIssuesByKeys = makeGetIssuesByKeys(issues);
+  const end = roundEnd(roundTo);
 
   return issues.map((issue) => {
     return {
       ...issue,
-      rollupStatuses: calculateStatuses(issue, getIssuesByKeys, when),
+      rollupStatuses: calculateStatuses(issue, getIssuesByKeys, when, end),
     };
   });
 }
@@ -119,7 +131,7 @@ function calculateStatuses<
     WithWarningIssues &
     WithIssueLastPeriod<WithDateRollup & WithWorkTypeRollups>,
   U extends IssueOrRelease & WithBlockedStatuses,
->(issueWithPriorTiming: IssueOrRelease<T>, getIssuesByKeys: (keys: string[]) => U[], when: Date) {
+>(issueWithPriorTiming: IssueOrRelease<T>, getIssuesByKeys: (keys: string[]) => U[], when: Date, end: DateRounder) {
   const timingData = prepareTimingData(issueWithPriorTiming);
 
   const isIssue = isDerivedIssue(issueWithPriorTiming);
@@ -147,7 +159,7 @@ function calculateStatuses<
     timingData.rollup.status = 'warning';
     timingData.rollup.statusFrom = { message: 'This or a child is in a warning status' };
   } else {
-    Object.assign(timingData.rollup, timedStatus(timingData.rollup));
+    Object.assign(timingData.rollup, timedStatus(timingData.rollup, end));
   }
 
   // Blocked/Warning/Complete are plain, always-current-state values above. Newly started/
@@ -165,7 +177,7 @@ function calculateStatuses<
   // do all the others
   for (let workCategory of workTypes) {
     if (timingData[workCategory]) {
-      setWorkTypeStatus(timingData[workCategory], getIssuesByKeys);
+      setWorkTypeStatus(timingData[workCategory], getIssuesByKeys, end);
     }
   }
 
@@ -222,6 +234,7 @@ function prepareTimingData<
 function setWorkTypeStatus<T extends IssueOrRelease & WithBlockedStatuses>(
   timingData: DatesIssueKeysLastPeriodAndStatus,
   getIssuesByKeys: (keys: string[]) => T[],
+  end: DateRounder,
 ) {
   // compare the parent status ... could be before design, after UAT and we should warn
   // what about blocked on any child?
@@ -241,34 +254,28 @@ function setWorkTypeStatus<T extends IssueOrRelease & WithBlockedStatuses>(
     timingData.status = 'blocked';
     timingData.statusFrom = { message: 'This or a child is in a blocked status' };
   } else {
-    Object.assign(timingData, timedStatus(timingData));
+    Object.assign(timingData, timedStatus(timingData, end));
   }
 }
 
-function timedStatus(timedRecord: DatesIssueKeysLastPeriodAndStatus): PeriodStatus {
+function timedStatus(timedRecord: DatesIssueKeysLastPeriodAndStatus, end: DateRounder): PeriodStatus {
   if (timedRecord.due == null) {
     return { status: 'unknown', statusFrom: { message: 'there is no timing data' } };
   }
   // if now is after the complete date
   // we force complete ... however, we probably want to warn if this isn't in the
   // completed state
-  else if (roundDateByRoundToParam.end(timedRecord.due) < new Date()) {
+  else if (end(timedRecord.due) < new Date()) {
     return {
       status: 'complete',
       statusFrom: { message: 'Issue is in the past, but not marked as done', warning: true },
     };
-  } else if (
-    timedRecord.lastPeriod?.due &&
-    roundDateByRoundToParam.end(timedRecord.due) > roundDateByRoundToParam.end(timedRecord.lastPeriod.due)
-  ) {
+  } else if (timedRecord.lastPeriod?.due && end(timedRecord.due) > end(timedRecord.lastPeriod.due)) {
     return {
       status: 'behind',
       statusFrom: { message: 'This was due earlier last period', warning: true },
     };
-  } else if (
-    timedRecord.lastPeriod?.due &&
-    roundDateByRoundToParam.end(timedRecord.due) < roundDateByRoundToParam.end(timedRecord.lastPeriod.due)
-  ) {
+  } else if (timedRecord.lastPeriod?.due && end(timedRecord.due) < end(timedRecord.lastPeriod.due)) {
     return { status: 'ahead', statusFrom: { message: 'Ahead of schedule compared to last time' } };
   } else if (!timedRecord.lastPeriod) {
     return { status: 'new', statusFrom: { message: 'Unable to find this last period' } };
