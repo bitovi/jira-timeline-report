@@ -1,0 +1,149 @@
+import {
+  MUTATION_TYPE_INSERT_CHILD,
+  MUTATION_TYPE_REMOVE_CHILD,
+  MUTATION_TYPE_UPDATE_PROPERTY,
+  MUTATION_TYPE_UPDATE_TEXT,
+  NODE_TYPE_ELEMENT,
+  NODE_TYPE_TEXT,
+  ROOT_ID,
+  UPDATE_PROPERTY_TYPE_ATTRIBUTE,
+  UPDATE_PROPERTY_TYPE_EVENT_LISTENER,
+  UPDATE_PROPERTY_TYPE_PROPERTY,
+  type RemoteElementSerialization,
+  type RemoteNodeSerialization,
+} from '@remote-dom/core';
+import { describe, expect, it, vi } from 'vitest';
+import { createFrameRenderer } from './renderer';
+
+const el = (
+  id: string,
+  element: string,
+  attributes: Record<string, string> = {},
+  children: RemoteNodeSerialization[] = [],
+): RemoteElementSerialization => ({ id, type: NODE_TYPE_ELEMENT, element, attributes, children });
+const text = (id: string, data: string): RemoteNodeSerialization => ({ id, type: NODE_TYPE_TEXT, data });
+
+function setup() {
+  const root = document.createElement('div');
+  const warn = vi.fn();
+  const renderer = createFrameRenderer(root, warn);
+  const insert = (parent: string, child: RemoteNodeSerialization, index: number) =>
+    renderer.connection.mutate([[MUTATION_TYPE_INSERT_CHILD, parent, child, index]]);
+  return { root, warn, renderer, insert };
+}
+
+describe('createFrameRenderer', () => {
+  it('draws allowed elements, attributes and text', () => {
+    const { root, insert } = setup();
+
+    insert(ROOT_ID, el('1', 'ul', { class: 'list' }, [el('2', 'li', { 'data-key': 'A-1' }, [text('3', 'First')])]), 0);
+
+    expect(root.innerHTML).toBe('<ul class="list"><li data-key="A-1">First</li></ul>');
+  });
+
+  it('keeps a placeholder for a dropped element, so later indexes still line up', () => {
+    const { root, warn, insert } = setup();
+
+    insert(ROOT_ID, el('1', 'p', {}, [text('2', 'a')]), 0);
+    insert(ROOT_ID, el('3', 'script', {}, [text('4', 'alert(1)')]), 1);
+    insert(ROOT_ID, el('5', 'p', {}, [text('6', 'b')]), 2);
+
+    expect(root.querySelector('script')).toBeNull();
+    expect(root.textContent).toBe('ab');
+    expect(root.childNodes[1].nodeType).toBe(Node.COMMENT_NODE);
+    expect(root.lastElementChild?.textContent).toBe('b');
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/dropped element <script>/));
+  });
+
+  it('drops blocked attributes when inserted and when updated', () => {
+    const { root, warn, renderer, insert } = setup();
+
+    insert(ROOT_ID, el('1', 'a', { href: 'javascript:alert(1)', onclick: 'x()', title: 'ok' }), 0);
+    renderer.connection.mutate([
+      [MUTATION_TYPE_UPDATE_PROPERTY, '1', 'onmouseover', 'x()', UPDATE_PROPERTY_TYPE_ATTRIBUTE],
+      [MUTATION_TYPE_UPDATE_PROPERTY, '1', 'title', 'javascript:x()', UPDATE_PROPERTY_TYPE_ATTRIBUTE],
+    ]);
+
+    expect(root.innerHTML).toBe('<a title="ok"></a>');
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/href/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/onmouseover/));
+  });
+
+  it('removes attributes and children, and updates text', () => {
+    const { root, renderer, insert } = setup();
+    insert(ROOT_ID, el('1', 'div', { title: 't' }, [text('2', 'x'), el('3', 'b')]), 0);
+
+    renderer.connection.mutate([
+      [MUTATION_TYPE_UPDATE_PROPERTY, '1', 'title', undefined, UPDATE_PROPERTY_TYPE_ATTRIBUTE],
+      [MUTATION_TYPE_UPDATE_TEXT, '2', 'y'],
+      [MUTATION_TYPE_REMOVE_CHILD, '1', 1],
+    ]);
+
+    expect(root.innerHTML).toBe('<div>y</div>');
+    expect(renderer.nodeById('3')).toBeUndefined();
+  });
+
+  it('sets allowed form-control properties only when they differ', () => {
+    const { root, renderer, insert } = setup();
+    insert(ROOT_ID, el('1', 'input'), 0);
+    const input = root.querySelector('input')!;
+    const setter = vi.spyOn(input, 'value', 'set');
+
+    renderer.connection.mutate([[MUTATION_TYPE_UPDATE_PROPERTY, '1', 'value', 'abc', UPDATE_PROPERTY_TYPE_PROPERTY]]);
+    renderer.connection.mutate([[MUTATION_TYPE_UPDATE_PROPERTY, '1', 'value', 'abc', UPDATE_PROPERTY_TYPE_PROPERTY]]);
+
+    expect(input.value).toBe('abc');
+    expect(setter).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores other properties and event listeners, with a warning', () => {
+    const { root, warn, renderer, insert } = setup();
+    insert(ROOT_ID, el('1', 'div'), 0);
+
+    renderer.connection.mutate([
+      [MUTATION_TYPE_UPDATE_PROPERTY, '1', 'innerHTML', '<img src=x onerror=alert(1)>', UPDATE_PROPERTY_TYPE_PROPERTY],
+      [MUTATION_TYPE_UPDATE_PROPERTY, '1', 'click', () => {}, UPDATE_PROPERTY_TYPE_EVENT_LISTENER],
+    ]);
+
+    expect(root.innerHTML).toBe('<div></div>');
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/innerHTML/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/event listener/));
+  });
+
+  it('warns instead of throwing on malformed records', () => {
+    const { root, warn, renderer, insert } = setup();
+    insert(ROOT_ID, el('1', 'div'), 0);
+
+    expect(() =>
+      renderer.connection.mutate([
+        [MUTATION_TYPE_INSERT_CHILD, 'nope', el('2', 'p'), 0],
+        [MUTATION_TYPE_INSERT_CHILD, ROOT_ID, el('1', 'p'), 0],
+        [MUTATION_TYPE_INSERT_CHILD, ROOT_ID, el(ROOT_ID, 'p'), 0],
+        [MUTATION_TYPE_REMOVE_CHILD, ROOT_ID, 7],
+        [MUTATION_TYPE_UPDATE_TEXT, '1', 'x'],
+        [99 as never, '1'] as never,
+      ]),
+    ).not.toThrow();
+    expect(root.innerHTML).toBe('<div></div>');
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('maps ids to nodes and back', () => {
+    const { root, renderer, insert } = setup();
+    insert(ROOT_ID, el('1', 'div', {}, [el('2', 'button')]), 0);
+    const button = root.querySelector('button')!;
+
+    expect(renderer.nodeById('2')).toBe(button);
+    expect(renderer.idOf(button)).toBe('2');
+    expect(renderer.idOf(root)).toBeUndefined();
+  });
+
+  it('warns once per message', () => {
+    const { warn, insert } = setup();
+
+    insert(ROOT_ID, el('1', 'script'), 0);
+    insert(ROOT_ID, el('2', 'script'), 1);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
