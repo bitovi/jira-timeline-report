@@ -1,0 +1,190 @@
+/**
+ * Draws a worker report's Remote DOM tree into the report frame's real DOM (spec/045 § 0 rows 3 and 12).
+ *
+ * Built on Remote DOM's `createRemoteConnection`, the primitive both of its receivers use, rather than on
+ * `DOMRemoteReceiver` (an allowlist that throws on the first disallowed element, so one bad node kills the whole
+ * batch; no checks on attribute values; marked deprecated) or `RemoteReceiver` (an in-memory tree we'd only diff
+ * again). Each record is checked against `blocklist.ts`; anything dropped is reported through `warn` and never
+ * throws. A dropped element becomes an empty comment so the worker's child indexes still line up.
+ *
+ * Runs only in the sandboxed frame, never in the app page. Not the only control: the frame's CSP blocks scripts,
+ * inline handlers and every network load even if something slips through here.
+ */
+import {
+  MUTATION_TYPE_INSERT_CHILD,
+  MUTATION_TYPE_REMOVE_CHILD,
+  MUTATION_TYPE_UPDATE_PROPERTY,
+  MUTATION_TYPE_UPDATE_TEXT,
+  NODE_TYPE_COMMENT,
+  NODE_TYPE_ELEMENT,
+  NODE_TYPE_TEXT,
+  ROOT_ID,
+  UPDATE_PROPERTY_TYPE_ATTRIBUTE,
+  UPDATE_PROPERTY_TYPE_EVENT_LISTENER,
+  type RemoteConnection,
+  type RemoteMutationRecord,
+  type RemoteNodeSerialization,
+} from '@remote-dom/core';
+import { checkAttribute, checkElement, checkProperty } from './blocklist';
+
+export interface FrameRenderer {
+  /** Passed to the worker; it calls `mutate` with Remote DOM records. */
+  connection: RemoteConnection;
+  nodeById(id: string): Node | undefined;
+  /** The worker's id for a node this renderer drew, or `undefined` (the root, placeholders, anything else). */
+  idOf(node: Node): string | undefined;
+}
+
+export function createFrameRenderer(root: Element, warn: (message: string) => void): FrameRenderer {
+  const nodes = new Map<string, Node>();
+  const ids = new WeakMap<Node, string>();
+  // Ids inside a dropped subtree: later records for them are ignored without another warning.
+  const dropped = new Set<string>();
+  const warned = new Set<string>();
+
+  const report = (message: string) => {
+    if (warned.has(message)) return;
+    warned.add(message);
+    warn(message);
+  };
+
+  const parentFor = (id: string): Node | undefined => (id === ROOT_ID ? root : nodes.get(id));
+
+  const register = (id: string, node: Node) => {
+    nodes.set(id, node);
+    ids.set(node, id);
+  };
+
+  const forget = (node: Node) => {
+    const id = ids.get(node);
+    if (id !== undefined) nodes.delete(id);
+    node.childNodes.forEach(forget);
+  };
+
+  const markDropped = (node: RemoteNodeSerialization) => {
+    dropped.add(node.id);
+    if (node.type === NODE_TYPE_ELEMENT) node.children?.forEach(markDropped);
+  };
+
+  function setAttribute(element: Element, name: string, value: unknown) {
+    if (value == null) {
+      if (element.hasAttribute(name)) element.removeAttribute(name);
+      return;
+    }
+    const problem = checkAttribute(element.localName, name, String(value));
+    if (problem) return report(problem);
+    element.setAttribute(name, String(value));
+  }
+
+  function setProperty(element: Element, name: string, value: unknown) {
+    const problem = checkProperty(element.localName, name);
+    if (problem) return report(problem);
+    const control = element as unknown as Record<string, unknown>;
+    const next = name === 'value' ? String(value ?? '') : Boolean(value);
+    if (control[name] !== next) control[name] = next;
+  }
+
+  /** Throws only for a malformed tree; the caller turns that into a warning. */
+  function validate(node: RemoteNodeSerialization, seen: Set<string>) {
+    if (!node || typeof node !== 'object' || typeof node.id !== 'string') throw new Error('malformed node');
+    if (node.id === ROOT_ID || seen.has(node.id) || nodes.has(node.id)) throw new Error(`duplicate node id ${node.id}`);
+    seen.add(node.id);
+    if (node.type === NODE_TYPE_ELEMENT) {
+      if (typeof node.element !== 'string' || !Array.isArray(node.children)) throw new Error('malformed element');
+      node.children.forEach((child) => validate(child, seen));
+    } else if (node.type !== NODE_TYPE_TEXT && node.type !== NODE_TYPE_COMMENT) {
+      throw new Error('unknown node type');
+    }
+  }
+
+  function build(node: RemoteNodeSerialization): Node {
+    if (node.type === NODE_TYPE_TEXT) {
+      const text = document.createTextNode(String(node.data));
+      register(node.id, text);
+      return text;
+    }
+    if (node.type === NODE_TYPE_COMMENT) {
+      const comment = document.createComment(String(node.data));
+      register(node.id, comment);
+      return comment;
+    }
+
+    const problem = checkElement(node.element);
+    if (problem) {
+      report(problem);
+      markDropped(node);
+      return document.createComment('');
+    }
+
+    const element = document.createElement(node.element.toLowerCase());
+    for (const [name, value] of Object.entries(node.attributes ?? {})) setAttribute(element, name, value);
+    for (const [name, value] of Object.entries(node.properties ?? {})) setProperty(element, name, value);
+    if (node.eventListeners && Object.keys(node.eventListeners).length) {
+      report('ignored event listener properties: events on plain elements are forwarded instead');
+    }
+    for (const child of node.children) element.append(build(child));
+    register(node.id, element);
+    return element;
+  }
+
+  const handlers = {
+    [MUTATION_TYPE_INSERT_CHILD](parentId: string, child: RemoteNodeSerialization, index: number) {
+      if (dropped.has(parentId)) return child && markDropped(child);
+      const parent = parentFor(parentId);
+      if (!parent) throw new Error(`unknown parent ${parentId}`);
+      validate(child, new Set());
+      parent.insertBefore(build(child), parent.childNodes[Number(index)] ?? null);
+    },
+    [MUTATION_TYPE_REMOVE_CHILD](parentId: string, index: number) {
+      if (dropped.has(parentId)) return;
+      const parent = parentFor(parentId);
+      const child = parent?.childNodes[Number(index)];
+      if (!child) throw new Error(`nothing to remove at ${parentId}[${index}]`);
+      forget(child);
+      child.remove();
+    },
+    [MUTATION_TYPE_UPDATE_TEXT](id: string, data: string) {
+      if (dropped.has(id)) return;
+      const node = nodes.get(id);
+      if (!node || (node.nodeType !== Node.TEXT_NODE && node.nodeType !== Node.COMMENT_NODE)) {
+        throw new Error(`no text node ${id}`);
+      }
+      (node as CharacterData).data = String(data);
+    },
+    [MUTATION_TYPE_UPDATE_PROPERTY](id: string, name: string, value: unknown, type?: number) {
+      if (dropped.has(id)) return;
+      const node = nodes.get(id);
+      if (!node || node.nodeType !== Node.ELEMENT_NODE) throw new Error(`no element ${id}`);
+      if (type === UPDATE_PROPERTY_TYPE_EVENT_LISTENER) {
+        return report('ignored event listener properties: events on plain elements are forwarded instead');
+      }
+      if (type === UPDATE_PROPERTY_TYPE_ATTRIBUTE) return setAttribute(node as Element, String(name), value);
+      setProperty(node as Element, String(name), value);
+    },
+  } as Record<number, (...args: any[]) => void>;
+
+  const connection: RemoteConnection = {
+    mutate(records: readonly RemoteMutationRecord[]) {
+      if (!Array.isArray(records)) return report('ignored malformed drawing update');
+      for (const record of records) {
+        try {
+          const [type, ...args] = record as unknown as [number, ...unknown[]];
+          const handler = handlers[type];
+          if (!handler) throw new Error('unknown record type');
+          handler(...args);
+        } catch (error) {
+          report(`ignored drawing update: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    },
+    call() {
+      throw new Error('Report elements have no methods to call.');
+    },
+  };
+
+  return {
+    connection,
+    nodeById: (id) => nodes.get(id),
+    idOf: (node) => ids.get(node),
+  };
+}

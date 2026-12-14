@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { checkAttribute, checkElement, checkProperty } from './blocklist';
+
+describe('checkElement', () => {
+  it.each(['script', 'iframe', 'frame', 'object', 'embed', 'portal', 'fencedframe', 'meta', 'base', 'link', 'SCRIPT'])(
+    'drops <%s>',
+    (tag) => {
+      expect(checkElement(tag)).toMatch(/dropped element/);
+    },
+  );
+
+  it.each(['div', 'style', 'form', 'dialog', 'input', 'select', 'a', 'img', 'table'])('keeps <%s>', (tag) => {
+    expect(checkElement(tag)).toBeNull();
+  });
+
+  it('drops custom elements: there is no kit yet', () => {
+    expect(checkElement('atlaskit-button')).toMatch(/custom elements/);
+  });
+
+  it('drops names that are not element names', () => {
+    expect(checkElement('div onclick')).toMatch(/dropped element/);
+    expect(checkElement('')).toMatch(/dropped element/);
+  });
+});
+
+describe('checkAttribute', () => {
+  it.each([
+    ['div', 'onclick', 'x()'],
+    ['div', 'ONMOUSEOVER', 'x()'],
+    ['iframe', 'srcdoc', '<p>'],
+    ['a', 'href', 'https://jira.example.com/browse/A-1'],
+    ['form', 'action', '/x'],
+    ['button', 'formaction', '/x'],
+    ['use', 'xlink:href', '#a'],
+    ['img', 'srcset', 'a.png 1x'],
+    ['a', 'ping', 'https://x'],
+    ['div', 'is', 'x-thing'],
+    ['video', 'src', 'data:video/mp4,'],
+    ['video', 'poster', 'data:image/png,'],
+    ['img', 'src', 'https://exfil.invalid/x.png'],
+    ['img', 'src', 'blob:null/123'],
+    ['div', 'title', 'javascript:alert(1)'],
+    ['div', 'title', '  JaVaScRiPt:alert(1)'],
+    ['div', 'title', 'java\tscr\nipt:alert(1)'],
+    ['div', 'title', '\u0001javascript:alert(1)'],
+    ['div', 'bad name', 'x'],
+  ])('drops <%s %s="%s">', (tag, name, value) => {
+    expect(checkAttribute(tag, name, value)).not.toBeNull();
+  });
+
+  it.each([
+    ['img', 'src', 'data:image/png;base64,AAAA'],
+    ['div', 'id', 'a'],
+    ['div', 'class', 'done'],
+    ['div', 'style', 'color: red'],
+    ['div', 'aria-label', 'Label'],
+    ['div', 'data-key', 'A-1'],
+    ['div', 'role', 'button'],
+    ['input', 'type', 'checkbox'],
+    ['input', 'value', 'x'],
+    ['td', 'colspan', '2'],
+    ['div', 'title', 'Read about javascript: the language'],
+  ])('keeps <%s %s="%s">', (tag, name, value) => {
+    expect(checkAttribute(tag, name, value)).toBeNull();
+  });
+});
+
+describe('checkProperty', () => {
+  it.each([
+    ['input', 'value'],
+    ['textarea', 'value'],
+    ['select', 'value'],
+    ['input', 'checked'],
+    ['option', 'selected'],
+  ])('keeps %s.%s', (tag, name) => {
+    expect(checkProperty(tag, name)).toBeNull();
+  });
+
+  it.each([
+    ['div', 'innerHTML'],
+    ['div', 'value'],
+    ['option', 'value'],
+    ['input', 'onclick'],
+    ['a', 'href'],
+  ])('drops %s.%s', (tag, name) => {
+    expect(checkProperty(tag, name)).not.toBeNull();
+  });
+});
