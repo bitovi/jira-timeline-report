@@ -36,7 +36,9 @@ function start() {
     console.warn(`[custom report] ${message}`);
     toApp({ type: 'warn', message });
   };
-  const renderer = createFrameRenderer(output, warn);
+  const renderer = createFrameRenderer(output, warn, {
+    isCurrent: (element, seq) => forwarder.isCurrent(element, seq),
+  });
 
   let thread: ThreadMessagePort<WorkerApi, FrameApi> | undefined;
   let worker: Worker | undefined;

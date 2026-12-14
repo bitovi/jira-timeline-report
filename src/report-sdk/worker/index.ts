@@ -16,21 +16,14 @@
  */
 // Polyfill first: it creates the fake `document` everything else uses.
 import '@remote-dom/core/polyfill';
-import type { RemoteConnection } from '@remote-dom/core';
-import {
-  BatchingRemoteConnection,
-  RemoteRootElement,
-  connectRemoteNode,
-  disconnectRemoteNode,
-  updateRemoteElementProperty,
-} from '@remote-dom/core/elements';
+import { BatchingRemoteConnection, RemoteRootElement, updateRemoteElementProperty } from '@remote-dom/core/elements';
 import { ThreadMessagePort } from '@quilted/threads';
-import type { FrameApi, WorkerApi } from '../frame/protocol';
+import type { ControlState, FrameApi, WorkerApi } from '../frame/protocol';
 import type { WorkerReportContext } from '../types';
 import { fillDomGaps } from './dom-gaps';
 import { installStyleShim } from './style-shim';
 import { installFormControls } from './form-controls';
-import { dispatchForwarded, trackListenedEvents } from './events';
+import { dispatchForwarded, processedSeq, trackListenedEvents } from './events';
 
 type IssuesListener = (issues: unknown[], context: WorkerReportContext) => void;
 
@@ -45,18 +38,25 @@ export interface ReportSdk {
   connectReport(): ConnectedReport;
 }
 
-let connection: RemoteConnection | undefined;
-
 fillDomGaps();
 installStyleShim(globalThis.Element);
+// What the frame shows for each control, so a write of the same state isn't sent again.
+const shown = new WeakMap<Element, Record<string, string | boolean>>();
+const showing = (element: Element) => {
+  let state = shown.get(element);
+  if (!state) shown.set(element, (state = {}));
+  return state;
+};
 installFormControls(globalThis.Element, {
-  mirror: (element, name, value) => updateRemoteElementProperty(element, name, value),
-  // Records the value Remote DOM last "sent" without sending it: the frame already shows it. Otherwise a later write
-  // of the previous value would be skipped as unchanged.
+  mirror(element, name, value) {
+    if (showing(element)[name] === value) return;
+    showing(element)[name] = value;
+    const state: ControlState = { value, seq: processedSeq() };
+    updateRemoteElementProperty(element, name, state);
+  },
+  // State that came from the frame: it already shows it.
   remember(element, name, value) {
-    disconnectRemoteNode(element);
-    updateRemoteElementProperty(element, name, value);
-    if (connection) connectRemoteNode(element, connection);
+    showing(element)[name] = value;
   },
 });
 customElements.define('remote-root', RemoteRootElement);
@@ -103,8 +103,7 @@ const listened = trackListenedEvents((types) => frame?.imports.listen(types).cat
 
 const api: WorkerApi = {
   async render(remote) {
-    connection = new BatchingRemoteConnection(remote);
-    ensureRoot().connect(connection);
+    ensureRoot().connect(new BatchingRemoteConnection(remote));
   },
   async setIssues(issues, context) {
     latest = { issues, context };

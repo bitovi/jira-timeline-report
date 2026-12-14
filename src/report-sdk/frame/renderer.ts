@@ -35,7 +35,16 @@ export interface FrameRenderer {
   idOf(node: Node): string | undefined;
 }
 
-export function createFrameRenderer(root: Element, warn: (message: string) => void): FrameRenderer {
+export interface FrameRendererOptions {
+  /** Whether a control state the worker computed after forwarded event `seq` is still current for `element`. */
+  isCurrent?: (element: Element, seq: number) => boolean;
+}
+
+export function createFrameRenderer(
+  root: Element,
+  warn: (message: string) => void,
+  { isCurrent = () => true }: FrameRendererOptions = {},
+): FrameRenderer {
   const nodes = new Map<string, Node>();
   const ids = new WeakMap<Node, string>();
   // Ids inside a dropped subtree: later records for them are ignored without another warning.
@@ -79,8 +88,14 @@ export function createFrameRenderer(root: Element, warn: (message: string) => vo
   function setProperty(element: Element, name: string, value: unknown) {
     const problem = checkProperty(element.localName, name);
     if (problem) return report(problem);
+    let state = value;
+    if (state && typeof state === 'object' && 'seq' in state) {
+      const { value: current, seq } = state as { value: unknown; seq: unknown };
+      if (!isCurrent(element, Number(seq))) return;
+      state = current;
+    }
     const control = element as unknown as Record<string, unknown>;
-    const next = name === 'value' ? String(value ?? '') : Boolean(value);
+    const next = name === 'value' ? String(state ?? '') : Boolean(state);
     if (control[name] !== next) control[name] = next;
   }
 

@@ -22,6 +22,7 @@ function Report() {
   const [choice, setChoice] = useState('b');
   const [checked, setChecked] = useState(false);
   const [keys, setKeys] = useState('');
+  const [hover, setHover] = useState('none');
 
   useEffect(
     () =>
@@ -34,6 +35,14 @@ function Report() {
   return (
     <div>
       <p>React {React.version}</p>
+      <div
+        onPointerEnter={() => setHover('pointer in')}
+        onPointerLeave={() => setHover('pointer out')}
+        style={{ padding: 8, background: '#eef' }}
+      >
+        Hover target <span onMouseEnter={() => setHover('mouse in child')}>child</span>
+      </div>
+      <p>Hover: {hover}</p>
       <button type="button" onClick={() => setClicks((count) => count + 1)}>
         Clicked {clicks} times
       </button>
