@@ -44,8 +44,9 @@ jsdom, Playwright (Chrome, Firefox, WebKit), React 19 only inside a test report.
    forever). Dev server and the sandbox harness serve the same output.
 4. **React 19 test report:** its own tiny package (`playwright/sandbox/reports/react19/package.json`), installed by
    the sandbox global setup, because the app is on React 18 and npm refuses both at the root (peer conflict).
-5. **Events:** `pointerenter`/`pointerleave` are re-dispatched with their native `bubbles: false`; React's
-   `onPointerEnter` needs `pointerover`/`pointerout`, which aren't on the allowlist (noted in the docs).
+5. **Events:** `pointerenter`/`pointerleave` are re-dispatched with their native `bubbles: false`. Added after
+   review: `pointerover`/`pointerout`/`mouseover`/`mouseout` with `relatedTarget` (as a Remote DOM id), because React
+   builds `onPointerEnter`/`onMouseEnter` from those.
 6. **Form controls in the fake DOM:** the SDK adds `value`, `checked`, `selected`, `type`, `options`, `selectedIndex`,
    `defaultValue`, `defaultChecked`, `defaultSelected` to the polyfill's elements, mirrored to the frame as
    properties (frame allows only those three on `input`/`textarea`/`select`/`option`). Forwarded values are written

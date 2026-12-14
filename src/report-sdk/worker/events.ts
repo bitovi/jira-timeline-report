@@ -43,8 +43,14 @@ function findById(root: Node, id: string): Node | undefined {
   return undefined;
 }
 
+let processed = 0;
+
+/** The `seq` of the last forwarded event the report has seen. Control state sent back carries it. */
+export const processedSeq = () => processed;
+
 export function dispatchForwarded(root: Node, summary: ForwardedEvent): void {
   if (!summary || typeof summary.id !== 'string' || !FORWARDED.has(summary.type)) return;
+  if (Number(summary.seq) > processed) processed = Number(summary.seq);
   const target = findById(root, summary.id);
   if (!target) return;
 
@@ -66,6 +72,11 @@ export function dispatchForwarded(root: Node, summary: ForwardedEvent): void {
   };
   for (const [name, value] of Object.entries(details)) {
     if (value !== undefined) Object.defineProperty(event, name, { value, enumerable: true });
+  }
+  if (/^(pointer|mouse)(over|out|enter|leave)$/.test(summary.type)) {
+    // `null` when the pointer came from (or went to) outside the report, as in a real page.
+    const related = typeof summary.relatedId === 'string' ? findById(root, summary.relatedId) : undefined;
+    Object.defineProperty(event, 'relatedTarget', { value: related ?? null, enumerable: true });
   }
   target.dispatchEvent(event);
 }

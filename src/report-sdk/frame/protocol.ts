@@ -32,12 +32,19 @@ export const FORWARDED_EVENTS = [
   'focusout',
   'pointerenter',
   'pointerleave',
+  // React builds onPointerEnter/Leave and onMouseEnter/Leave from these and their relatedTarget, not from *enter.
+  'pointerover',
+  'pointerout',
+  'mouseover',
+  'mouseout',
 ] as const;
 
 export type ForwardedEventType = (typeof FORWARDED_EVENTS)[number];
 
 /** A plain summary of a real event in the frame. Never the event object, never a node from the frame. */
 export interface ForwardedEvent {
+  /** Increases with every forwarded event. */
+  seq: number;
   /** The Remote DOM id of the target element. */
   id: string;
   type: ForwardedEventType;
@@ -48,10 +55,22 @@ export interface ForwardedEvent {
   checked?: boolean;
   selectedIndex?: number;
   button?: number;
+  /** For over/out events: the Remote DOM id of `relatedTarget`, if it is in the report's output. */
+  relatedId?: string;
   altKey: boolean;
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
+}
+
+/**
+ * A form control's `value`, `checked` or `selected`, as the worker sends it: with the `seq` of the last forwarded
+ * event it had processed. The frame ignores a value older than the user's latest input on that control, so a stale
+ * value can't undo keystrokes typed meanwhile.
+ */
+export interface ControlState {
+  value: string | boolean;
+  seq: number;
 }
 
 /** What the worker exports to the frame. */

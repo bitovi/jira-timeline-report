@@ -182,21 +182,23 @@ blocklist still couldn't run (`script-src 'self'`, no `unsafe-inline`), and noth
 
 <!-- docs-check:forwarded-events -->
 
-Forwarded types: `click` `dblclick` `input` `change` `submit` `keydown` `keyup` `focusin` `focusout` `pointerenter` `pointerleave`
+Forwarded types: `click` `dblclick` `input` `change` `submit` `keydown` `keyup` `focusin` `focusout` `pointerenter` `pointerleave` `pointerover` `pointerout` `mouseover` `mouseout`
 
 <!-- /docs-check:forwarded-events -->
 
-1. The frame listens on the report's output for the types above, only those the report has listeners for.
+1. The frame listens on the report's output for the types above, only those the report has listeners for, and numbers
+   each event it forwards.
 2. It sends the worker a plain summary: the target element, `type`, and `key`, `code`, `value`, `checked`,
-   `selectedIndex`, `button` and modifier keys. Never the event object.
+   `selectedIndex`, `button`, modifier keys and, for pointer and mouse events, the `relatedTarget` element (or `null`
+   when it is outside the report). Never the event object.
 3. The SDK sets the fake control's `value`/`checked`/selection, then dispatches the event on the fake element, bubbling
    as the real one did, so plain listeners and React's root listener both see it.
 
 Events arrive after the real one is over, so `preventDefault()` does nothing. The frame itself blocks the defaults
-that matter: a **form never submits** (also `form-action 'none'`) and nothing can be dragged out. React's
-`onPointerEnter`/`onMouseEnter` don't fire (React builds them from `pointerover`/`pointerout`, which aren't forwarded);
-plain `pointerenter` listeners do. A controlled input works (the round trip doesn't echo keystrokes back), but
-uncontrolled inputs or `change` are smoother for large reports.
+that matter: a **form never submits** (also `form-action 'none'`) and nothing can be dragged out. React's `onPointerEnter`/`onMouseEnter` work: React builds them from the forwarded over/out events and their
+`relatedTarget`. Controlled inputs work: every forwarded event is numbered, every
+`value`/`checked`/`selected` the worker sends back carries the number of the last event it had seen, and the frame
+ignores one older than the user's latest input on that control, so fast typing never loses a keystroke.
 
 ### Styles
 

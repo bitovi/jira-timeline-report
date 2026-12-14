@@ -198,10 +198,11 @@ test.describe('worker reports', () => {
     await expect(frame.getByRole('button', { name: 'Clicked 1 times' })).toBeVisible();
 
     const name = frame.getByLabel('Name');
-    await name.pressSequentially('hey');
-    await expect(frame.getByText('Typed: hey')).toBeVisible();
-    await expect(frame.getByText('Last key: y')).toBeVisible();
-    await expect(name).toHaveValue('hey');
+    // Fast typing into a controlled input: a stale value from the worker must not undo a keystroke.
+    await name.pressSequentially('hello there');
+    await expect(frame.getByText('Typed: hello there')).toBeVisible();
+    await expect(frame.getByText('Last key: e')).toBeVisible();
+    await expect(name).toHaveValue('hello there');
     await frame.getByRole('button', { name: 'Clear' }).click();
     await expect(frame.getByText(/^Typed: $/)).toBeVisible();
     await expect(name).toHaveValue('');
@@ -214,6 +215,14 @@ test.describe('worker reports', () => {
 
     await frame.getByRole('checkbox').click();
     await expect(frame.getByText('Checked: true')).toBeVisible();
+
+    // React builds onPointerEnter/onMouseEnter from over/out events and their relatedTarget.
+    await frame.getByText('Hover target').hover({ position: { x: 2, y: 2 } });
+    await expect(frame.getByText('Hover: pointer in')).toBeVisible();
+    await frame.getByText('child', { exact: true }).hover();
+    await expect(frame.getByText('Hover: mouse in child')).toBeVisible();
+    await frame.getByText('Picked: c').hover();
+    await expect(frame.getByText('Hover: pointer out')).toBeVisible();
     await expect(frame.getByRole('checkbox')).toBeChecked();
 
     await sendIssues(page, ISSUES.slice(2));

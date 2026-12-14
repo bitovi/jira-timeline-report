@@ -96,6 +96,26 @@ describe('createFrameRenderer', () => {
     expect(setter).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores a control value the worker produced before it saw the latest user input', () => {
+    const root = document.createElement('div');
+    let latest = 0;
+    const renderer = createFrameRenderer(root, vi.fn(), { isCurrent: (_element, seq) => seq >= latest });
+    renderer.connection.mutate([[MUTATION_TYPE_INSERT_CHILD, ROOT_ID, el('1', 'input'), 0]]);
+    const input = root.querySelector('input')!;
+    const set = (value: string, seq: number) =>
+      renderer.connection.mutate([
+        [MUTATION_TYPE_UPDATE_PROPERTY, '1', 'value', { value, seq }, UPDATE_PROPERTY_TYPE_PROPERTY],
+      ]);
+
+    input.value = 'he';
+    latest = 2;
+    set('h', 1);
+    expect(input.value).toBe('he');
+
+    set('HE', 2);
+    expect(input.value).toBe('HE');
+  });
+
   it('ignores other properties and event listeners, with a warning', () => {
     const { root, warn, renderer, insert } = setup();
     insert(ROOT_ID, el('1', 'div'), 0);
