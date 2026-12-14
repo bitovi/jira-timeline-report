@@ -106,11 +106,12 @@ render(
 
 ## Key Files to Understand
 
-| File                             | Purpose                                                                |
-| -------------------------------- | ---------------------------------------------------------------------- |
-| `src/shared/main-helper.js`      | Shared bootstrap — best entry point to understand the whole app        |
-| `src/timeline-report.js`         | CanJS↔React bridge — mounts all React components into the CanJS shell |
-| `src/canjs/routing/RouteData.js` | Single source of truth for app state (URL-synced observables)          |
-| `src/jira-oidc-helpers/index.ts` | Jira API client factory — composes all Jira operations                 |
-| `src/jira/derived/derive.ts`     | Core data derivation logic (timing, status, sprints)                   |
-| `src/configuration/reports.ts`   | Report definitions and feature flag mappings                           |
+| File                                                             | Purpose                                                                                                                                        |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/shared/main-helper.js`                                      | Shared bootstrap — best entry point to understand the whole app                                                                                |
+| `src/timeline-report.js`                                         | CanJS↔React bridge — mounts all React components into the CanJS shell                                                                         |
+| `src/canjs/routing/RouteData.js`                                 | Single source of truth for app state (URL-synced observables)                                                                                  |
+| `src/jira-oidc-helpers/index.ts`                                 | Jira API client factory — composes all Jira operations                                                                                         |
+| `src/jira/derived/derive.ts`                                     | Core data derivation logic (timing, status, sprints)                                                                                           |
+| `src/configuration/reports.ts`                                   | Report definitions and feature flag mappings                                                                                                   |
+| `docs/custom-reports-iframe.md`, `docs/custom-reports-worker.md` | Source of truth for what custom reports may do; change them with any sandbox or allowlist change (skill: `keeping-custom-report-docs-current`) |

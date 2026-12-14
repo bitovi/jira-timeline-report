@@ -1,5 +1,8 @@
 # spec/045 — Idea: render custom reports in the app page with Remote DOM
 
+> What worker reports can do **now** is in [docs/custom-reports-worker.md](../../docs/custom-reports-worker.md);
+> this page is the original design.
+
 Status: **spiked, go recommended** (7 Dec 2026). The spike (branch `045-remote-dom-spike`, code in
 `spikes/remote-dom/`) ran report code in a worker started by `/report-frame` and drew it in the host page as real
 Atlaskit; results and what's still unproven are in [remote-dom-worker/spike.md § Findings](./remote-dom-worker/spike.md#findings-7-dec-2026-chrome-1580812710).
@@ -69,7 +72,14 @@ opaque-origin frame once the report CSP allows `worker-src blob:`, and it has no
 - `RTCPeerConnection` doesn't exist in workers.
 
 An attacker that opened the app and posted a `MessagePort` to `frames[0].frames[0]` reached only the
-bootstrap and got nothing back. Remote DOM is built for this: its polyfill gives react-dom a fake DOM
+bootstrap and got nothing back.
+
+**Other browsers (13 Dec 2026).** These checks ran in Chrome, where `Connection-Allowlist` also applies. The worker
+renderer doesn't need that header: the worker inherits the frame page's CSP (`default-src 'none'`), which blocks its
+network in any browser, and workers have no WebRTC. Running in every modern browser, not only Chrome 158+, is a goal of
+this renderer; it still needs checking in Firefox and Safari (`docs/custom-reports-worker.md` § Where it runs).
+
+Remote DOM is built for this: its polyfill gives react-dom a fake DOM
 in a worker. With all report code in the worker, this leak is closed without
 `Cross-Origin-Opener-Policy`. The frame renderer (`report.html` runs as a page) can't do this, so
 while it exists it still needs COOP.

@@ -1,7 +1,7 @@
 /**
  * Turns a remote element's `style` attribute into a React style object, dropping anything that could load a URL
  * (the app page has no report CSP) or escape the report's box. A security control once reports render in the app
- * page: see spec/045 remote-dom-rendering.md § Styles.
+ * page: see spec/045 remote-dom-rendering.md § Styles. Documented in docs/custom-reports-worker.md § Styles; change both.
  *
  * Declarations are split on `;`. A `;` inside a quoted value splits it into pieces that are dropped as malformed or
  * blocked, which is safe.

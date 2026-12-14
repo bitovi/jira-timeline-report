@@ -97,6 +97,9 @@ interface ProbeMessage {
  *
  * Messages are only accepted from the frame page's window, and go to it with target origin `'*'`
  * because a sandboxed frame's origin is opaque (`"null"`).
+ *
+ * Documented in docs/custom-reports-iframe.md and docs/custom-reports-worker.md; update both with any
+ * change to the sandbox or browser checks.
  */
 export function mountReport(container: HTMLElement, html: string, options: MountReportOptions): MountedReport {
   let pending: unknown[] | undefined;
@@ -137,6 +140,10 @@ export interface MountWorkerReportOptions extends MountReportOptions {
  * check as {@link mountReport}, starts `code` as a `blob:` worker and hands it one end of a
  * `MessageChannel`; the other end goes to `onConnect`. The worker inherits the frame page's
  * `Connection-Allowlist` and CSP. It isn't a window, so a page with a handle to this tab can't reach it.
+ *
+ * The browser and WebRTC check is inherited from the iframe path and limits this to Chrome/Edge 158+, but worker
+ * reports are meant to run in every modern browser: the inherited CSP blocks the worker's network and workers have
+ * no WebRTC (docs/custom-reports-worker.md § Where it runs). Not yet changed or tested in other browsers.
  */
 export function mountWorkerReport(
   container: HTMLElement,

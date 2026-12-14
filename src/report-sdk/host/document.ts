@@ -1,6 +1,7 @@
 /**
  * Builds the document a custom report runs as (spec/045). Ported from the S1 spike
  * (`spikes/vibe-reports-forge/static/src/sandbox.js`); every line here is a security control.
+ * Documented in docs/custom-reports-iframe.md; update it with any change here.
  */
 
 /**

@@ -25,7 +25,9 @@ What the first slice is:
   the report is a `srcdoc` + `sandbox="allow-scripts"` frame inside it, with the report CSP + prelude
   (defence in depth). It runs only in Chromium 158+ once a nested frame there is seen gathering no WebRTC
   candidates while the app page does; Firefox and Safari show "Open this report in Chrome or Edge".
-  (6 Dec, PR #561 review; replaced the runtime `frame-src 'none'` on the app page.)
+  (6 Dec, PR #561 review; replaced the runtime `frame-src 'none'` on the app page.) **This Chrome-only limit is for
+  iframe reports.** Worker reports (Remote DOM, 4.6) are meant to run in every modern browser: a worker has no WebRTC,
+  so the inherited CSP is enough. Current rules: `docs/custom-reports-iframe.md`, `docs/custom-reports-worker.md`.
 - **Chrome:** no controls bar for `custom`. The "Report ▾" menu offers only "Save changes" / "Reset
   changes" (Sources stay editable); no Copy or Detach.
 - **Forge:** shows "Custom reports aren't available in the Jira app yet" instead of the file, until the
@@ -108,6 +110,14 @@ including a known-failing `stats-analyzer.test.ts` — another reason not to bui
    (today's, needs COOP and the app's COOP check) and `custom-remote-dom-worker` (worker started directly by
    `/report-frame`, no second iframe, no COOP needed), each behind its own feature flag. Next: the sanitizer attack
    suite listed under Findings → "Next", then a production design.
+   **13 Dec:** Arthur's branch `045-remote-dom-spike-testing` brought it into the app. Review decisions (every
+   browser for worker mode, an injected framework-neutral SDK with `connectReport`, plain HTML first, links, images,
+   CSS) and the proposal to draw in a sandboxed render frame instead of the app page:
+   [remote-dom-worker/render-frame-and-sdk.md](./remote-dom-worker/render-frame-and-sdk.md).
+   **13 Dec, later — direction changed:** worker reports only, Forge first; iframe reports shelved. Output is drawn in
+   one static sandboxed `report-frame.html` from the app's own build (Forge adds `content.scripts: blob:`). This
+   replaces "web first" above and the two-report-type plan in `spike.md`. All 17 decisions, what's still open and the
+   spike checks: [render-frame-and-sdk.md § 0](./remote-dom-worker/render-frame-and-sdk.md#0-decisions-second-review-13-dec-2026).
 
 ## 5. Next steps (in order)
 
