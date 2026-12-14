@@ -7,7 +7,7 @@
  *   startWorkerReport(({ issues }) => <div>{issues?.length ?? 'Loading…'} issues</div>);
  *
  * Nothing here is a security control: the sandbox and the host's allowlist are. This only makes React
- * work on Remote DOM's polyfilled DOM.
+ * work on Remote DOM's polyfilled DOM. What reports can use is documented in docs/custom-reports-worker.md.
  */
 // Polyfills first: react-dom and the kit need `document` and `customElements` when they load.
 import '@remote-dom/core/polyfill';

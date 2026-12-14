@@ -1,5 +1,6 @@
 /**
  * The file declaration (spec/045 handoff §5): what a `report.html` was built for, read before it runs.
+ * Documented in docs/custom-reports-worker.md § The file declaration; update it with any change here.
  *
  *   <script type="application/json" id="report-manifest">{ "bridge": "1", "render": "remote-dom-worker" }</script>
  *

@@ -18,7 +18,8 @@ Atlassian MCP; the user just opens the saved report.
   restart the MCP server and sign in again.
 - App running: `npm run dev` → http://localhost:5173. The auth server it starts (:3000) serves
   `/report-frame`, the page reports run inside; without it reports show "didn't load".
-- Browser: `scripts/custom-reports/launch-chrome.sh` (Chrome **158+**; other browsers are refused), then
+- Browser: `scripts/custom-reports/launch-chrome.sh` (Chrome **158+**; for now every custom report needs it, though
+  worker reports are meant to run in all modern browsers once that's built), then
   the **user** logs in to Jira in that window once (the profile keeps it). Playwright MCP's own browser
   can't see the report frame.
 
@@ -58,6 +59,9 @@ Atlassian MCP; the user just opens the saved report.
    header (`report.html from P-n …`), the frame's `origin` (`"null"`) and text. Compare with step 2's keys.
 
 ## report.html contract
+
+Full rules, the source of truth: `docs/custom-reports-iframe.md` (iframe reports) and `docs/custom-reports-worker.md`
+(worker reports). The short version for iframe reports:
 
 - Listen for `message` events where `event.source === parent` and `event.data.type === 'issues'`;
   `event.data.issues` is raw Jira issues. It can arrive more than once — re-render each time.

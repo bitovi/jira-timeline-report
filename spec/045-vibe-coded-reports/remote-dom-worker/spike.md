@@ -1,5 +1,10 @@
 # spec/045 — Remote DOM worker reports: spike design
 
+> What worker reports can do **now** is in [docs/custom-reports-worker.md](../../../docs/custom-reports-worker.md);
+> this page is the spike's design and history. The spike ran only in Chrome 158+, but worker reports are meant to run
+> in **every modern browser** (the inherited CSP blocks the worker's network; workers have no WebRTC). Only iframe
+> reports require Chrome.
+
 Status: **design approved for a spike** (6 Dec 2026). Branch `045-remote-dom-spike`, off `045-custom-reports`.
 Background and the full idea: [../remote-dom-rendering.md](../remote-dom-rendering.md). Why the window-handle
 leak matters: [../cdn-response-headers.md](../cdn-response-headers.md).

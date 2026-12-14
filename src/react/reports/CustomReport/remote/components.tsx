@@ -8,6 +8,9 @@
  * - Anything else is dropped with a warning.
  *
  * The container (`WorkerReport`) adds `contain: paint` so a report can't draw outside its box.
+ *
+ * The rules are documented for people in docs/custom-reports-worker.md; change both together
+ * (components.docs.test.ts checks the tag, attribute and kit tables).
  */
 import type { ComponentType, ReactNode } from 'react';
 
@@ -30,8 +33,8 @@ export function warnReport(message: string): void {
 const pick = <T extends string>(allowed: readonly T[], value: unknown, fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
 
-const BUTTON_APPEARANCES = ['default', 'primary', 'subtle', 'warning', 'danger', 'discovery'] as const;
-const LOZENGE_APPEARANCES = ['default', 'inprogress', 'moved', 'new', 'removed', 'success'] as const;
+export const BUTTON_APPEARANCES = ['default', 'primary', 'subtle', 'warning', 'danger', 'discovery'] as const;
+export const LOZENGE_APPEARANCES = ['default', 'inprogress', 'moved', 'new', 'removed', 'success'] as const;
 
 // The report's callback is called with no arguments: React's event object can't cross the thread.
 function ButtonAdapter(props: { appearance?: string; onClick?: () => unknown; children?: ReactNode }) {
@@ -82,7 +85,7 @@ export const HTML_TAGS = [
   'footer',
 ] as const;
 
-const HTML_ATTRIBUTES = new Set(['class', 'style', 'title', 'colspan', 'rowspan', 'children']);
+export const HTML_ATTRIBUTES = new Set(['class', 'style', 'title', 'colspan', 'rowspan', 'children']);
 const VOID_TAGS = new Set(['br', 'hr']);
 
 function htmlAdapter(tag: string) {

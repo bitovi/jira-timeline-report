@@ -11,6 +11,9 @@
  * Browsers without it ignore the header. So before the report runs, this page gathers WebRTC
  * candidates in a nested frame (where a report would) and tells the app how many it found; the app
  * compares that with its own count and only then sends the report (`src/report-sdk/host/mount.ts`).
+ *
+ * What reports can and can't do is documented in docs/custom-reports-iframe.md and
+ * docs/custom-reports-worker.md; update them with any change here.
  */
 
 /** Matches `PROBE_MS` in `src/report-sdk/host/mount.ts`. */
