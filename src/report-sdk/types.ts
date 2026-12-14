@@ -40,6 +40,15 @@ export interface ReportContext {
   roundTo: string;
 }
 
+/**
+ * The version of the context a worker report receives. Bump it on any change an older report would misread
+ * (spec/045 § 0 row 7); adding an optional field isn't one.
+ */
+export const REPORT_CONTEXT_VERSION = 1;
+
+/** What a worker report's `onIssues` listener receives as its second argument. */
+export type WorkerReportContext = ReportContext & { version: typeof REPORT_CONTEXT_VERSION };
+
 /** Requests a report may send. Anything else is refused by the host without touching Jira. */
 export type BridgeRequest =
   | { type: 'getData'; name: string }

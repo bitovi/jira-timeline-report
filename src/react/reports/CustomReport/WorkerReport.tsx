@@ -1,64 +1,53 @@
 import type { FC } from 'react';
-import type { WorkerReportApi } from '../../../report-sdk/worker';
+import type { MountedWorkerFrame } from '../../../report-sdk/host';
+import type { WorkerReportContext } from '../../../report-sdk/types';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import SectionMessage from '@atlaskit/section-message';
-import { ThreadMessagePort, type Thread } from '@quilted/threads';
-import { RemoteReceiver, RemoteRootRenderer } from '@remote-dom/react/host';
 
-import { mountWorkerReport } from '../../../report-sdk/host';
-import { REPORT_FRAME_URL } from './SandboxedReport';
-import { components } from './remote/components';
+import { mountWorkerFrame } from '../../../report-sdk/host';
+
+/** `report-frame.html`, a static file in the app's own build (see `vite-plugin-report-frame.ts`). */
+export const REPORT_FRAME_URL = `${import.meta.env.BASE_URL}report-frame.html`;
 
 export interface WorkerReportProps {
-  /** The worker report's bundled code (from the file's `#report-worker` script). */
+  /** The report's code (from the file's `#report-worker` script). */
   code: string;
   /** Raw issues to send; `undefined` while they load. */
   issues: unknown[] | undefined;
+  context: WorkerReportContext;
   frameUrl?: string;
 }
 
 /**
- * A worker report (spec/045 remote-dom-worker): its code runs as a worker inside the report frame page
- * (no network, not reachable as a window), and what it renders is drawn here, in the app page, through
- * Remote DOM — only the allowlisted elements in `remote/components.tsx`, as real Atlaskit.
+ * A worker report (spec/045 § 0): mounts the sandboxed report frame, which runs the report's code as a worker and
+ * draws its output itself. Nothing the report draws reaches this page; the frame only tells it its height, errors and
+ * warnings.
  */
-export const WorkerReport: FC<WorkerReportProps> = ({ code, issues, frameUrl = REPORT_FRAME_URL }) => {
-  const frameRef = useRef<HTMLDivElement>(null);
-  const receiver = useMemo(() => new RemoteReceiver(), [code]);
-  const [thread, setThread] = useState<Thread<WorkerReportApi> | null>(null);
+export const WorkerReport: FC<WorkerReportProps> = ({ code, issues, context, frameUrl = REPORT_FRAME_URL }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<MountedWorkerFrame | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
-    if (!frameRef.current) return;
+    if (!containerRef.current) return;
     setError(null);
-    let closed = false;
-    let port: MessagePort | undefined;
-    const report = mountWorkerReport(frameRef.current, code, {
+    const frame = mountWorkerFrame(containerRef.current, {
+      code,
       frameUrl,
       onError: setError,
-      onConnect(connected) {
-        if (closed) return;
-        port = connected;
-        const next = new ThreadMessagePort<WorkerReportApi>(connected);
-        // `ThreadMessagePort` listens with `addEventListener`, which delivers nothing until the port is started.
-        connected.start();
-        next.imports.render(receiver.connection).catch((reason: unknown) => setError(new Error(String(reason))));
-        setThread(next);
-      },
+      onWarn: (message) => console.warn(`[custom report] ${message}`),
     });
-
+    frameRef.current = frame;
     return () => {
-      closed = true;
-      port?.close();
-      report.destroy();
-      setThread(null);
+      frame.destroy();
+      frameRef.current = null;
     };
-  }, [code, frameUrl, receiver]);
+  }, [code, frameUrl]);
 
   useEffect(() => {
-    if (thread && issues) thread.imports.setIssues(issues).catch(() => {});
-  }, [thread, issues]);
+    if (issues) frameRef.current?.sendIssues(issues, context);
+  }, [issues, context, code, frameUrl]);
 
   return (
     <>
@@ -67,14 +56,7 @@ export const WorkerReport: FC<WorkerReportProps> = ({ code, issues, frameUrl = R
           {error.message}
         </SectionMessage>
       )}
-      {/* `contain: paint` keeps whatever the report draws inside this box, `position: fixed` included. */}
-      <div
-        data-report-output
-        style={{ contain: 'paint', overflow: 'clip', isolation: 'isolate', position: 'relative', minHeight: 40 }}
-      >
-        <RemoteRootRenderer receiver={receiver} components={components} />
-      </div>
-      <div ref={frameRef} />
+      <div ref={containerRef} data-report-output />
     </>
   );
 };

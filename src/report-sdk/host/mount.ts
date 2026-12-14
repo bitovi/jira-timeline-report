@@ -98,8 +98,9 @@ interface ProbeMessage {
  * Messages are only accepted from the frame page's window, and go to it with target origin `'*'`
  * because a sandboxed frame's origin is opaque (`"null"`).
  *
- * Documented in docs/custom-reports-iframe.md and docs/custom-reports-worker.md; update both with any
- * change to the sandbox or browser checks.
+ * Shelved with iframe reports (spec/045 § 0 row 1): kept, with its tests, but the app no longer mounts it. Worker
+ * reports use `worker-frame.ts`. Documented in docs/custom-reports-iframe.md; update it with any change to the
+ * sandbox or browser checks.
  */
 export function mountReport(container: HTMLElement, html: string, options: MountReportOptions): MountedReport {
   let pending: unknown[] | undefined;
@@ -119,46 +120,6 @@ export function mountReport(container: HTMLElement, html: string, options: Mount
     },
     destroy: frame.destroy,
   };
-}
-
-export interface MountedWorkerReport {
-  /** The frame page's iframe (hidden); the report runs as a worker started by it. */
-  iframe: HTMLIFrameElement;
-  destroy(): void;
-}
-
-export interface MountWorkerReportOptions extends MountReportOptions {
-  /**
-   * Called once the frame page has passed the network check and started the worker, with this end of
-   * the only channel to it. Everything else (Remote DOM's traffic, issues) goes over this port.
-   */
-  onConnect: (port: MessagePort) => void;
-}
-
-/**
- * Runs `code` as a worker report (spec/045 remote-dom-worker): the frame page, after the same network
- * check as {@link mountReport}, starts `code` as a `blob:` worker and hands it one end of a
- * `MessageChannel`; the other end goes to `onConnect`. The worker inherits the frame page's
- * `Connection-Allowlist` and CSP. It isn't a window, so a page with a handle to this tab can't reach it.
- *
- * The browser and WebRTC check is inherited from the iframe path and limits this to Chrome/Edge 158+, but worker
- * reports are meant to run in every modern browser: the inherited CSP blocks the worker's network and workers have
- * no WebRTC (docs/custom-reports-worker.md § Where it runs). Not yet changed or tested in other browsers.
- */
-export function mountWorkerReport(
-  container: HTMLElement,
-  code: string,
-  { onConnect, ...options }: MountWorkerReportOptions,
-): MountedWorkerReport {
-  const frame = openReportFrame(container, options, {
-    style: 'display:none',
-    start(post) {
-      const channel = new MessageChannel();
-      post({ type: 'mount', mode: 'remote-dom-worker', code }, [channel.port2]);
-      onConnect(channel.port1);
-    },
-  });
-  return { iframe: frame.iframe, destroy: frame.destroy };
 }
 
 interface ReportFrame {

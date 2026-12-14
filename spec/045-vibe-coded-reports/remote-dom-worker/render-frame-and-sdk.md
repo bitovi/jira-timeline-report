@@ -39,19 +39,23 @@ to the user's site); a committed, already-built report run by the sandbox tests 
 Later, with the kit: Atlaskit renders in the opaque-origin frame with no `localStorage` or cookie errors; the ~480 KB
 catalog bundle is cached across opens; Atlaskit design tokens and dark mode in the frame.
 
-**To prove in the spike** (Chrome, Firefox, WebKit; and Forge on prodcheck):
+**To prove in the spike** (Chrome, Firefox, WebKit; and Forge on prodcheck). Results of the first slice (14 Dec 2026,
+plan: `docs/superpowers/plans/2026-12-14-worker-report-frame.md`, tests: `playwright/sandbox/worker.spec.ts`):
 
-1. A `blob:` worker started by the sandboxed page inherits the `<meta>` CSP and has no network.
-2. Forge's CDN serves an extra `.html` from `dist-forge/`; a sandboxed page loads `'self'` classic scripts there and on
-   the web.
-3. Remote DOM's receiver draws plain HTML into the frame's real DOM with our blocklist: either `DOMRemoteReceiver`
-   (its `elements` allowlist and `blockedProperties`; marked deprecated) or our own renderer on `RemoteReceiver`.
-4. The frame bundle's size, and whether it's cached across opens (count server hits). Small now that there's no
-   React or Atlaskit, so caching matters less.
-5. Remote DOM's fake DOM bubbles re-dispatched events so React 19's root listener fires.
-6. `@forge/bridge` `requestJira` from the app page fetches `/images/…` site paths, and whether `read:avatar:jira` is
-   required.
-7. Fit-to-content sizing and the `100vh` loop guard.
+1. ✅ A `blob:` worker started by the sandboxed page inherits the `<meta>` CSP and has no network, in all three engines
+   (fetch, keepalive, XHR, WebSocket, EventSource, cross-origin `importScripts`, nested `blob:` worker, CSS `url()`;
+   control run without the CSP sees each). **Gap, accepted:** `script-src 'self'` lets Chrome and Firefox
+   `importScripts` from the frame's own origin (our static host only); WebKit refuses.
+2. Half: on the web, a sandboxed page loads `'self'` classic scripts in all three engines. 🔜 Forge's CDN and
+   `dist-forge/` not tried yet.
+3. ✅ Our own renderer on `createRemoteConnection`, not `DOMRemoteReceiver` (throws on the first disallowed element,
+   no attribute-value checks, deprecated) or `RemoteReceiver` (an extra tree to diff).
+4. ✅ 76 KB (26 KB gzipped; SDK 62 KB of it). Firefox and WebKit cache it across opens; Chrome downloads it on every
+   open, even `immutable` (opaque-origin frames don't share the HTTP cache).
+5. ✅ React 19's root listener gets re-dispatched events: clicks, typing, `keydown`, a controlled `<select>` and a
+   checkbox round-trip. Needed a form-control shim in the SDK and the DOM gaps `@remote-dom/react/polyfill` fills.
+6. 🔜 Not tried (next slices).
+7. ✅ Fit-to-content after updates; `100vh` content stops after 20 quick growths and scrolls.
 
 ## 1. Browsers — Decided
 

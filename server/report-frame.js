@@ -1,6 +1,8 @@
 /**
- * The page a custom report runs inside (spec/045). The app frames this page, sandboxed; the report
- * runs as a `srcdoc` frame in it.
+ * The page an iframe custom report runs inside (spec/045). Shelved with iframe reports (spec/045 § 0 row 1): the app
+ * no longer mounts it, but it and its sandbox tests are kept for later. Worker reports use the static
+ * `report-frame.html` from the app's own build instead (`src/report-sdk/frame/`). The app frames this page,
+ * sandboxed; the report runs as a `srcdoc` frame in it.
  *
  * Why a served page: WebRTC ignores CSP and iframe sandboxing, and a report can always reach fresh,
  * unpatched WebRTC in a child frame of its own. `Connection-Allowlist` (Chromium 152+) blocks every
@@ -19,14 +21,10 @@
 /** Matches `PROBE_MS` in `src/report-sdk/host/mount.ts`. */
 export const REPORT_FRAME_PROBE_MS = 1000;
 
-/**
- * `REPORT_CSP` from `src/report-sdk/host/document.ts`, plus `worker-src blob:` so this page can start a
- * worker report. A `srcdoc` report inherits this policy *and* keeps its own `<meta>` copy of `REPORT_CSP`
- * (no `worker-src`), so an iframe report still can't start workers: both policies must allow a load.
- */
+/** `REPORT_CSP` from `src/report-sdk/host/document.ts`. A `srcdoc` report inherits it and keeps its own copy. */
 const REPORT_FRAME_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; " +
-  "font-src data:; base-uri 'none'; form-action 'none'; worker-src blob:";
+  "font-src data:; base-uri 'none'; form-action 'none'";
 
 export const REPORT_FRAME_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -45,7 +43,6 @@ export const REPORT_FRAME_HEADERS = {
 function reportFrame(probeMs) {
   const toApp = (message) => parent.postMessage(message, '*');
   let report = null;
-  let worker = null;
   let loads = 0;
   let alive = true;
   let pending = null;
@@ -89,30 +86,7 @@ function reportFrame(probeMs) {
     }
     if (event.source !== parent) return;
 
-    // Worker report (spec/045 remote-dom-worker): the code runs as a blob: worker, which isn't a window,
-    // so nothing holding a handle to the app's tab can reach it through `frames[]`. It talks to the app
-    // only through the one port the app sent with `mount`; no other port or message is passed to it.
-    if (
-      data.type === 'mount' &&
-      data.mode === 'remote-dom-worker' &&
-      !report &&
-      !worker &&
-      typeof data.code === 'string' &&
-      event.ports.length === 1
-    ) {
-      worker = new Worker(URL.createObjectURL(new Blob([data.code], { type: 'text/javascript' })));
-      worker.onerror = (error) => toApp({ type: 'error', message: (error && error.message) || 'worker error' });
-      worker.postMessage({ type: 'connect', port: event.ports[0] }, [event.ports[0]]);
-      return;
-    }
-
-    if (
-      data.type === 'mount' &&
-      data.mode !== 'remote-dom-worker' &&
-      !report &&
-      !worker &&
-      typeof data.srcdoc === 'string'
-    ) {
+    if (data.type === 'mount' && !report && typeof data.srcdoc === 'string') {
       report = document.createElement('iframe');
       report.setAttribute('sandbox', 'allow-scripts');
       report.setAttribute('title', 'Custom report');
