@@ -50,7 +50,7 @@ WebRTC, so the CSP it inherits from the frame page can block all of its network 
 | Build it into one `report.html`: `node scripts/custom-reports/build-worker-report.mjs [entry.tsx] [out.html]`                                                        | ✅     |
 | Attach it the same way as an iframe report (see the iframe page)                                                                                                     | ✅     |
 | A published SDK package and template                                                                                                                                 | 🔜     |
-| React reports import kit wrappers from our own npm package (React 19; types list only the supported props). The app never injects React.                             | 🔜     |
+| React (19) reports render plain HTML elements directly; no wrapper package is needed while there's no kit. The app never injects React.                              | 🔜     |
 
 ### The file declaration
 
@@ -222,20 +222,15 @@ wrappers below from `src/report-sdk/worker`; plain JS creates the elements by na
 
 An unknown `appearance` falls back to `default`.
 
-🔜 Decided 13 Dec 2026, not built: kit elements are renamed `atlaskit-<package>` and take a subset of Atlaskit's own
-props (anything unsupported is dropped with a warning); `report-*` names are for our own components with no Atlaskit
-equivalent. The first catalog:
+🔜 Decided 14 Dec 2026, not built: **the first release has no kit.** Worker reports draw plain HTML only, in the
+sandboxed frame: no Atlaskit components and no `report-*` elements. Jira links are plain `<a href>` (see [Links](#links));
+hover text is the `title` attribute. The frame then needs no React or Atlaskit, so its own code stays small.
 
-| Element             | Draws                                                                |
-| ------------------- | -------------------------------------------------------------------- |
-| `atlaskit-button`   | Atlaskit `Button`                                                    |
-| `atlaskit-lozenge`  | Atlaskit `Lozenge`                                                   |
-| `atlaskit-badge`    | Atlaskit `Badge`                                                     |
-| `atlaskit-tooltip`  | Atlaskit `Tooltip` (stays inside the report's frame)                 |
-| `report-issue-link` | `key="PROJ-12"` → a link to that issue on the viewer's own Jira site |
-
-Other components are added when a real report needs one. The frame loads the whole catalog as one bundle; a report
-doesn't list the components it uses.
+When a kit comes back, its elements are named `atlaskit-<package>` and take a subset of Atlaskit's own props (anything
+unsupported is dropped with a warning); `report-*` names are for our own components with no Atlaskit equivalent. First
+candidates: `atlaskit-button`, `atlaskit-lozenge`, `atlaskit-badge`, `atlaskit-tooltip`, and `report-issue-link`
+(`key="PROJ-12"` → a link to that issue on the viewer's site). React reports would then import thin wrappers from our
+own npm package.
 
 ### What styles a report's elements today
 
