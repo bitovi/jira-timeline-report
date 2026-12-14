@@ -1,17 +1,19 @@
 # Custom reports: iframe mode
 
 **Source of truth** for what an iframe custom report can and can't do. The other mode, where report code
-runs in a worker and draws in the app page, is in [custom-reports-worker.md](./custom-reports-worker.md).
+runs in a worker and draws in a sandboxed frame, is in [custom-reports-worker.md](./custom-reports-worker.md).
 
 > Changing any behavior below? Update this page in the same change. Agents: use the
 > `keeping-custom-report-docs-current` skill.
 
 Status key: ✅ works today · 🔜 decided, not built · ❓ not decided
 
-🔜 **Shelved (decided 13 Dec 2026):** iframe reports won't ship in the first release. They need
+**Shelved (decided 13 Dec 2026; ✅ enforced 14 Dec 2026):** iframe reports don't run. They need
 `Cross-Origin-Opener-Policy` on the app's top-level page, which can't be set in Forge (Jira serves that page), and
-Chrome or Edge 158+. Worker reports come first, in Forge first; once that's built, files with no declaration (this
-mode) are refused. This page stays as the record of what iframe mode does, for when it comes back.
+Chrome or Edge 158+. The app refuses a file with no worker declaration ("Iframe reports aren't supported"; see
+[the file declaration](./custom-reports-worker.md#the-file-declaration)). The code (`mountReport`,
+`SandboxedReport`, `server/report-frame.js`) and its sandbox tests are kept, unreachable from the app; this page stays
+as the record of what iframe mode does, for when it comes back.
 
 ## What it is
 
@@ -26,8 +28,8 @@ App page (has the user's Jira tokens)
         your report.html runs here
 ```
 
-A file with no [file declaration](./custom-reports-worker.md#the-file-declaration), or one that declares
-`"render": "iframe"`, runs in this mode.
+While shelved, no file runs in this mode: a file with no [file declaration](./custom-reports-worker.md#the-file-declaration),
+or one that declares `"render": "iframe"`, is refused.
 
 ## Making one
 

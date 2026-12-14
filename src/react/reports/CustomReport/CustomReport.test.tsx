@@ -8,11 +8,27 @@ import { CustomReport } from './CustomReport';
 
 let file: ReportFile;
 vi.mock('./useReportFile', () => ({ useReportFile: () => file }));
-vi.mock('./SandboxedReport', () => ({
-  SandboxedReport: ({ html, issues }: { html: string; issues?: unknown[] }) => (
-    <div data-testid="sandbox">{`${html} / ${issues ? issues.length : 'loading'} issues`}</div>
+vi.mock('./WorkerReport', () => ({
+  WorkerReport: ({ code, issues, context }: { code: string; issues?: unknown[]; context: { version: number } }) => (
+    <div data-testid="worker">{`${code} / ${issues ? issues.length : 'loading'} issues / v${context.version}`}</div>
   ),
 }));
+
+const WORKER_FILE =
+  '<script type="application/json" id="report-manifest">{"bridge":"2","render":"worker"}</script>' +
+  '<script type="text/plain" id="report-worker">draw()</script>';
+
+const readyFile = (html: string): ReportFile => ({
+  kind: 'ready',
+  issueKey: 'RPT-7',
+  html,
+  attachment: {
+    id: '10',
+    filename: 'report.html',
+    created: '2026-12-05T10:00:00.000Z',
+    author: { displayName: 'Ada' },
+  },
+});
 
 const renderReport = (reportId: string | undefined, issuesPromise: Promise<unknown[]> = Promise.resolve([])) =>
   render(
@@ -44,22 +60,21 @@ describe('<CustomReport>', () => {
     expect(screen.getByText('RPT-7')).toBeInTheDocument();
   });
 
-  it('runs the file with the raw issues once they load, and says where it came from', async () => {
-    file = {
-      kind: 'ready',
-      issueKey: 'RPT-7',
-      html: '<p>hi</p>',
-      attachment: {
-        id: '10',
-        filename: 'report.html',
-        created: '2026-12-05T10:00:00.000Z',
-        author: { displayName: 'Ada' },
-      },
-    };
+  it('runs a worker report with the raw issues and its context, and says where it came from', async () => {
+    file = readyFile(WORKER_FILE);
     renderReport('r1', Promise.resolve([{ key: 'IMP-99' }, { key: 'IMP-100' }]));
 
     expect(screen.getByText(/report\.html from RPT-7, uploaded by Ada/)).toBeInTheDocument();
-    expect(await screen.findByText('<p>hi</p> / 2 issues')).toBeInTheDocument();
+    expect(await screen.findByText('draw() / 2 issues / v1')).toBeInTheDocument();
+  });
+
+  it('refuses a file with no worker declaration: iframe reports are shelved', () => {
+    file = readyFile('<p>hi</p>');
+    renderReport('r1');
+
+    expect(screen.getByText('The custom report could not run')).toBeInTheDocument();
+    expect(screen.getByText(/Iframe reports aren't supported/)).toBeInTheDocument();
+    expect(screen.queryByTestId('worker')).not.toBeInTheDocument();
   });
 
   // Forge's CSP blocks the report's inline scripts until the manifest allows them (spec/045 §3.7), so

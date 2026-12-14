@@ -1,8 +1,8 @@
 /**
  * Remote DOM's polyfill has no `element.style`, and react-dom writes inline styles through it, so without this a
  * report's `style={…}` is silently dropped. Each element keeps a property map that is written to its `style`
- * attribute, which Remote DOM sends to the host like any other attribute. The host parses and filters that string
- * (`host/sanitize-style.ts`); nothing here is a security control.
+ * attribute, which Remote DOM sends to the report frame like any other attribute. Nothing here is a security control:
+ * the frame's CSP blocks every `url()` a style names.
  *
  * Install on the polyfill's `Element`: plain elements (`div`, `span`) are created as `Element`, not `HTMLElement`.
  */

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * Builds a worker report (spec/045 remote-dom-worker) into one report.html:
+ * Builds a worker report (spec/045 § 0) into one report.html:
  *
- *   node scripts/custom-reports/build-worker-report.mjs [entry.tsx] [out.html]
+ *   node scripts/custom-reports/build-worker-report.mjs <entry.(js|ts|tsx)> <out.html>
  *
- * Defaults to the example in spec/045-vibe-coded-reports/examples/worker-report/. The entry must call
- * `startWorkerReport` from src/report-sdk/worker. The code is bundled as one classic script (the worker's
- * CSP allows no other loads) and stored as inert text in `#report-worker`, with the file declaration.
+ * The entry calls the global `reportSdk.connectReport()`, which the app injects; it doesn't import an SDK. It may
+ * bundle a UI framework (React 19, Preact, …), resolved from the entry's own node_modules first (see
+ * playwright/sandbox/reports/react19/). The code is bundled as one classic script (the worker's CSP allows no other
+ * loads) and stored as inert text in `#report-worker`, after the file declaration. A plain-JS report needs no build:
+ * write the two scripts by hand (spec/045-vibe-coded-reports/examples/worker-report/report.html).
  */
 import { build } from 'vite';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -14,9 +16,12 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const example = resolve(root, 'spec/045-vibe-coded-reports/examples/worker-report');
-const entry = resolve(process.argv[2] ?? resolve(example, 'Report.tsx'));
-const out = resolve(process.argv[3] ?? resolve(example, 'dist/report.html'));
+if (process.argv.length < 4) {
+  console.error('Usage: node scripts/custom-reports/build-worker-report.mjs <entry> <out.html>');
+  process.exit(1);
+}
+const entry = resolve(process.argv[2]);
+const out = resolve(process.argv[3]);
 
 const result = await build({
   configFile: false,
@@ -39,7 +44,7 @@ const safe = code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--'
 
 const html =
   '<!doctype html>\n<meta charset="utf-8">\n' +
-  '<script type="application/json" id="report-manifest">{"bridge":"1","render":"remote-dom-worker"}</script>\n' +
+  '<script type="application/json" id="report-manifest">{"bridge":"2","render":"worker"}</script>\n' +
   `<script type="text/plain" id="report-worker">${safe}</script>\n`;
 
 mkdirSync(dirname(out), { recursive: true });

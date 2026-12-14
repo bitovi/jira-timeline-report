@@ -10,6 +10,14 @@ import { buildReportDocument, mountReport, type MountedReport } from '../../../s
 import { SECRETS } from '../secrets';
 import { mountWorkerReport } from './worker-report';
 
+// The app logs a report's warnings with console.warn; tests read them back.
+const warnings: string[] = [];
+const warn = console.warn.bind(console);
+console.warn = (...args: unknown[]) => {
+  warnings.push(args.map(String).join(' '));
+  warn(...args);
+};
+
 localStorage.setItem('accessToken', SECRETS.accessToken);
 document.cookie = `session=${SECRETS.cookie}`;
 (window as unknown as Record<string, unknown>).__secret = SECRETS.global;
@@ -41,19 +49,39 @@ const harness = {
     replace();
     report = mountReport(container, html, { frameUrl, onError: (error) => errors.push(error.message) });
   },
-  /** Mounts a worker report with the app's `WorkerReport` component; it draws in this page. */
-  mountWorker(html: string) {
-    replace();
+  /**
+   * Mounts a worker report with the app's `WorkerReport` component, in the report frame at `workerFrameUrl` (the
+   * static `report-frame.html`, under a per-test `/t/<token>/` prefix the preview server counts requests by).
+   * `keep` mounts a second one next to the first instead of replacing it.
+   */
+  mountWorker(html: string, workerFrameUrl: string, { keep = false }: { keep?: boolean } = {}) {
+    const previous = keep ? report : undefined;
+    if (!keep) replace();
     const target = container.appendChild(document.createElement('div'));
-    target.id = 'worker-report';
-    const mounted = mountWorkerReport(target, html, frameUrl);
+    target.className = 'worker-report';
+    const mounted = mountWorkerReport(target, html, workerFrameUrl);
     report = {
-      sendIssues: mounted.sendIssues,
+      sendIssues(issues) {
+        previous?.sendIssues(issues);
+        mounted.sendIssues(issues);
+      },
       destroy() {
+        previous?.destroy();
         mounted.destroy();
         target.remove();
       },
     };
+  },
+  /** Frames `url` (sandboxed or not) and records what it posts, for the frame page's own checks. */
+  frameDirectly(url: string, { sandboxed }: { sandboxed: boolean }) {
+    replace();
+    const iframe = document.createElement('iframe');
+    if (sandboxed) iframe.setAttribute('sandbox', 'allow-scripts');
+    addEventListener('message', (event) => {
+      if (event.source === iframe.contentWindow) messages.push({ __sandboxTest: 'from-frame', data: event.data });
+    });
+    iframe.src = url;
+    container.append(iframe);
   },
   /**
    * Control only: the report document (CSP and prelude) in a frame on this page, as reports ran
@@ -80,6 +108,7 @@ const harness = {
   },
   messages: () => messages,
   errors: () => errors,
+  warnings: () => warnings,
 };
 
 (window as unknown as { __harness: typeof harness }).__harness = harness;
