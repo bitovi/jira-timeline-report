@@ -138,6 +138,8 @@ export interface DatesTooltipData {
   startPill?: string;
   durationPill?: string;
   endPill?: string;
+  /** Jira status mode: why the bar's own status disagrees with its children's. */
+  note?: { message: string; items: string[]; more: number };
 }
 
 // Quarter, Month, QuartersAndMonths — reused from shared/timeline (compute-quarters-and-months).

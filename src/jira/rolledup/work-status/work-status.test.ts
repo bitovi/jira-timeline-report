@@ -632,4 +632,28 @@ describe('calculateReportStatuses jiraColor', () => {
     expect(statuses({ warningIssues: [{ key: 'S-2' }] })).toMatchObject({ jiraColor: 'warning' });
     expect(statuses({ blockedStatusIssues: [{ key: 'S-2' }] })).toMatchObject({ jiraColor: 'blocked' });
   });
+
+  it('counts undated issues of the work type in a Jira-mode lane', () => {
+    // Only S-1 has dates, so it's the only key in the timing lane; S-2 is undated and In Progress.
+    const lane = { start: pastStart, due: pastDue, issueKeys: ['S-1'] };
+    const epic = item('E-1', 'In Progress', {
+      type: 'Epic',
+      workTypeRollups: { children: { dev: lane } },
+      issueLastPeriod: {
+        rollupDates: { start: pastStart, due: pastDue },
+        workTypeRollups: { children: { dev: lane } },
+      },
+      workState: { ...workState('inprogress'), workTypeIssueKeys: { dev: ['S-1', 'S-2'] } },
+    });
+    const [result] = calculateReportStatuses(
+      [epic, item('S-1', 'Done'), item('S-2', 'In Progress', { rollupDates: {} })] as IssueOrReleaseForWorkStatus[],
+      new Date(),
+    );
+
+    expect(result.rollupStatuses.dev).toMatchObject({
+      status: 'complete',
+      jiraColor: 'ontrack',
+      jiraIssueKeys: ['S-1', 'S-2'],
+    });
+  });
 });

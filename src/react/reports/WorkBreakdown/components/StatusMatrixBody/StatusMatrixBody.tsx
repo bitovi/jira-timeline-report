@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Card, CellState, IssueClickHandler, WorkType } from '../../types';
-import { getStatusLabel } from '../../helpers';
+import { getStatusLabel, noDateColor } from '../../helpers';
 import { useColorBy } from '../../../shared/timeline/helpers/ColorByContext';
 import type { ColorBy } from '../../../shared/timeline/helpers/status';
 import { StatusSwatch } from '../StatusSwatch';
@@ -21,6 +21,8 @@ export interface StatusMatrixBodyProps {
 const cellTooltip = (type: WorkType, cell: CellState, colorBy: ColorBy): string => {
   if (cell === 'na') return `${type}: no ${type} work`;
   if (cell === 'nodate') return `${type}: work exists, no dates`;
+  const undatedColor = noDateColor(cell);
+  if (undatedColor) return `${type}: ${getStatusLabel(undatedColor, colorBy)}, no dates`;
   return `${type}: ${getStatusLabel(cell, colorBy)}`;
 };
 

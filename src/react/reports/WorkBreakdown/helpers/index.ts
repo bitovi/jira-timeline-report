@@ -3,7 +3,7 @@ export { getStatusColorClass, getStatusLabel, STATUS_LEGEND_ORDER } from './stat
 export { childRollup, ROLLUP_PRIORITY } from './childRollup';
 export { workTypePresence } from './workTypePresence';
 export type { WorkTypePresence } from './workTypePresence';
-export { cellState } from './cellState';
+export { cellState, noDateCell, isNoDateCell, noDateColor } from './cellState';
 export { dateSlip } from './dateSlip';
 export type { SlipInput } from './dateSlip';
 export { density, fontSizeClass } from './density';

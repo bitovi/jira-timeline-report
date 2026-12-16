@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CellState } from '../../types';
-import { getStatusColorClass, getStatusLabel } from '../../helpers';
+import { getStatusColorClass, getStatusLabel, isNoDateCell, noDateColor } from '../../helpers';
 import { useColorBy } from '../../../shared/timeline/helpers/ColorByContext';
 
 const SIZE_CLASS = {
@@ -39,12 +39,14 @@ export const StatusSwatch: React.FC<StatusSwatchProps> = ({ state, size = 'md', 
     );
   }
 
-  if (state === 'nodate') {
+  if (isNoDateCell(state)) {
+    const color = noDateColor(state);
+    const label = color ? `${getStatusLabel(color, colorBy)}, no dates` : 'Work exists, no dates';
     return (
       <span
-        className={`inline-flex shrink-0 items-center justify-center rounded jirasm color-text-and-bg-unknown leading-none ${sizeClass}`}
-        title={title ?? 'Work exists, no dates'}
-        aria-label="Work exists, no dates"
+        className={`inline-flex shrink-0 items-center justify-center rounded jirasm ${getStatusColorClass(color ?? 'unknown')} leading-none ${sizeClass}`}
+        title={title ?? label}
+        aria-label={label}
       >
         ∅
       </span>

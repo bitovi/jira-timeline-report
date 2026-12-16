@@ -6,10 +6,11 @@ export type StatusCircleVariant = 'empty-set-current' | 'past-due' | 'empty-set-
 
 export interface StatusCircleProps {
   variant: StatusCircleVariant;
-  /** Rollup status — used for `'past-due'`; ignored for the two empty-set variants (which
-   * always use the "notstarted" look, matching the legacy `makeEmptySetCurrent`/`makeEmptySetInThePast`). */
+  /** Rollup status — used for `'past-due'`, and for `'empty-set-current'` when given (Jira status mode
+   * colors undated items). Without it the empty-set variants use the "notstarted" look, matching the
+   * legacy `makeEmptySetCurrent`/`makeEmptySetInThePast`. */
   status?: string;
-  /** Optional stripes for `'past-due'` (from `getStripeStyle`, thin variant). */
+  /** Optional stripes for `'past-due'` and `'empty-set-current'` (from `getStripeStyle`, thin variant). */
   stripe?: { className: string; style: CSSProperties } | null;
   isDense: boolean;
 }
@@ -35,7 +36,7 @@ export const StatusCircle: React.FC<StatusCircleProps> = ({ variant, status, str
     );
   }
 
-  const circleStatus = variant === 'empty-set-current' ? 'notstarted' : (status ?? 'notstarted');
+  const circleStatus = status ?? 'notstarted';
 
   return (
     <div className={isDense ? 'p-1' : 'p-2'}>

@@ -34,3 +34,19 @@ export function describeChildMismatch(
       : 'have started';
   return { message: `${self}, but ${count} of its ${plural(singular)} ${verb}:`, showList: true };
 }
+
+const MAX_NOTE_ITEMS = 5;
+
+/** The mismatch explanation as hover-tooltip text: the message plus up to five disagreeing children. */
+export function buildChildMismatchNote(
+  issueType: string | undefined,
+  mismatch: ChildMismatch,
+): { message: string; items: string[]; more: number } {
+  const { message, showList } = describeChildMismatch(issueType, mismatch);
+  const listed = showList ? mismatch.issues : [];
+  return {
+    message,
+    items: listed.slice(0, MAX_NOTE_ITEMS).map((child) => `${child.key} ${child.summary}`),
+    more: Math.max(0, listed.length - MAX_NOTE_ITEMS),
+  };
+}

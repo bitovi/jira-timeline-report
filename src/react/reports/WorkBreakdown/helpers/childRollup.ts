@@ -1,4 +1,5 @@
 import type { CellState } from '../types';
+import { isNoDateCell } from './cellState';
 
 /**
  * Priority order used to collapse a child's per-work-type cells into a single rollup status —
@@ -16,8 +17,8 @@ export const ROLLUP_PRIORITY = ['blocked', 'behind', 'warning', 'ahead', 'ontrac
 export const childRollup = (states: CellState[]): CellState => {
   const present = states.filter((s) => s !== 'na');
   if (!present.length) return 'na';
-  const real = present.filter((s) => s !== 'nodate');
-  if (!real.length) return 'nodate';
+  const real = present.filter((s) => !isNoDateCell(s));
+  if (!real.length) return present.find((s) => s !== 'nodate') ?? 'nodate';
   for (const p of ROLLUP_PRIORITY) {
     if (real.includes(p)) return p;
   }

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { TimelineBar } from './TimelineBar';
 import { makeIssue } from '../../fixtures';
 import { ColorByProvider, type ColorBy } from '../../../../shared/timeline/helpers';
@@ -183,6 +183,35 @@ describe('TimelineBar', () => {
         'jira',
       );
       expect(screen.getByTestId('status-circle')).toHaveClass('status-mismatch-thin');
+    });
+
+    it('explains the stripes in the hover tooltip in Jira mode', async () => {
+      const issue = makeIssue({
+        key: 'E',
+        type: 'Epic',
+        jiraColor: 'complete',
+        start: new Date('2025-02-01'),
+        due: new Date('2025-03-01'),
+        childMismatch: {
+          own: 'done',
+          children: 'inprogress',
+          issues: [{ key: 'S-1', summary: 'Payment form', type: 'Story', state: 'inprogress' }],
+        },
+      });
+      const { container } = renderBar(issue, 'jira');
+      fireEvent.mouseEnter(container.querySelector('.identifier-current-time')!.parentElement!);
+      expect(await screen.findByTestId('dates-tooltip-note')).toHaveTextContent(
+        'This epic is Done, but 1 story is still open:S-1 Payment form',
+      );
+    });
+
+    it('colors the undated marker in Jira mode only', () => {
+      const undated = makeIssue({ key: 'U', status: 'unknown', jiraColor: 'blocked' });
+      const { unmount } = renderBar(undated, 'dates');
+      expect(screen.getByTestId('status-circle')).toHaveClass('color-text-and-bg-notstarted');
+      unmount();
+      renderBar(undated, 'jira');
+      expect(screen.getByTestId('status-circle')).toHaveClass('color-text-and-bg-blocked');
     });
 
     it('colors lanes by jiraColor without stripes', () => {

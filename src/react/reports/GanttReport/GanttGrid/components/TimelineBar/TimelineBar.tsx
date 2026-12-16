@@ -7,6 +7,7 @@ import { StatusCircle } from '../StatusCircle';
 import { ShadowBar } from '../ShadowBar';
 import { DatesTooltip } from '../DatesTooltip';
 import { buildDatesTooltip, buildWorkDatesTooltip } from '../../helpers/datesTooltip';
+import { buildChildMismatchNote } from '../../helpers/childMismatch';
 import type { AxisRange, IssueOrRelease, WorkTypeWithWork } from '../../types';
 import { densityClasses } from '../../helpers/density';
 
@@ -37,7 +38,17 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
   const colorBy = useColorBy();
 
   if (!rollup.start || !rollup.due) {
-    return <StatusCircle variant="empty-set-current" isDense={isDense} />;
+    // Jira status mode doesn't need dates to pick a color, so the undated marker shows it too.
+    return colorBy === 'jira' ? (
+      <StatusCircle
+        variant="empty-set-current"
+        status={getDrawnStatus(rollup, colorBy)}
+        stripe={getStripeStyle(rollup, colorBy, { thin: true })}
+        isDense={isDense}
+      />
+    ) : (
+      <StatusCircle variant="empty-set-current" isDense={isDense} />
+    );
   }
 
   if (isBreakdown) {
@@ -102,7 +113,15 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
         row band (±8px = the `py-2` padding) and full width — so hovering anywhere in the row shows
         the tooltip.
       */}
-      <DatesTooltip data={buildDatesTooltip(issue)}>
+      <DatesTooltip
+        data={{
+          ...buildDatesTooltip(issue),
+          note:
+            colorBy === 'jira' && rollup.childMismatch
+              ? buildChildMismatchNote(issue.type, rollup.childMismatch)
+              : undefined,
+        }}
+      >
         {({ triggerProps, anchorRef }) => (
           <div className="relative" {...triggerProps}>
             <div className="absolute" style={{ top: '-8px', bottom: '-8px', left: 0, right: 0 }} aria-hidden />

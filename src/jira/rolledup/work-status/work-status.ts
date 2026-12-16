@@ -50,7 +50,11 @@ export type ChildMismatch = {
   issues: WorkStateChild[];
 };
 
-type JiraColorData = { jiraColor?: JiraColor };
+type JiraColorData = {
+  jiraColor?: JiraColor;
+  /** Set on a lane when Jira mode counts issues the timing `issueKeys` leave out (no dates). */
+  jiraIssueKeys?: string[];
+};
 
 /**
  * Three independent, pure date comparisons ({@link calculateNewlyFlags}) — NOT reconstructed
@@ -216,7 +220,7 @@ function calculateStatuses<
   // do all the others
   for (let workCategory of workTypes) {
     if (timingData[workCategory]) {
-      setWorkTypeStatus(timingData[workCategory], getIssuesByKeys);
+      setWorkTypeStatus(timingData[workCategory], getIssuesByKeys, workState.workTypeIssueKeys?.[workCategory]);
     }
   }
 
@@ -328,7 +332,13 @@ function timingOverride(timedRecord: DatesIssueKeysLastPeriodAndStatus): 'behind
 
 function setWorkTypeStatus<
   T extends IssueOrRelease & WithBlockedStatuses & Partial<WithWarningIssues> & Partial<WithWorkState>,
->(timingData: DatesIssueKeysLastPeriodAndStatus, getIssuesByKeys: (keys: string[]) => T[]) {
+>(
+  timingData: DatesIssueKeysLastPeriodAndStatus,
+  getIssuesByKeys: (keys: string[]) => T[],
+  // Every issue of this work type, dated or not. Jira mode colors the lane by all of them; the
+  // timing `issueKeys` only list issues with dates.
+  jiraIssueKeys: string[] = [],
+) {
   // compare the parent status ... could be before design, after UAT and we should warn
   // what about blocked on any child?
 
@@ -350,10 +360,14 @@ function setWorkTypeStatus<
     Object.assign(timingData, timedStatus(timingData));
   }
 
-  if (!timingData.issueKeys?.length) {
+  const laneKeys = [...new Set([...(timingData.issueKeys ?? []), ...jiraIssueKeys])];
+  if (!laneKeys.length) {
     timingData.jiraColor = 'unknown';
   } else {
-    const laneIssues = getIssuesByKeys(timingData.issueKeys);
+    if (laneKeys.length !== (timingData.issueKeys?.length ?? 0)) {
+      timingData.jiraIssueKeys = laneKeys;
+    }
+    const laneIssues = getIssuesByKeys(laneKeys);
     timingData.jiraColor = getJiraColor({
       state: combineWorkStates(
         laneIssues.map((issue) =>

@@ -10,6 +10,7 @@ import {
   IssueOrRelease,
   isDerivedIssue,
 } from '../rollup';
+import { workType as workTypes, WorkType } from '../../derived/work-status/work-status';
 
 export type WorkState = 'done' | 'inprogress' | 'todo';
 
@@ -30,7 +31,15 @@ export type WorkStateRollup = {
   /** The item and everything under it. `null` only for a release with no issues. */
   state: WorkState | null;
   childStates: WorkStateChild[];
+  /**
+   * Issue keys per work type for this item's work-type lanes, counting every loaded descendant
+   * whether or not it has dates (the timing lanes only count dated issues). Falls back to the item
+   * itself when nothing under it has a work type, as the timing lanes do.
+   */
+  workTypeIssueKeys: WorkTypeIssueKeys;
 };
+
+export type WorkTypeIssueKeys = Partial<Record<WorkType, string[]>>;
 
 export type WithWorkState = { workState: WorkStateRollup };
 
@@ -50,18 +59,44 @@ export function combineWorkStates(states: Array<WorkState | null | undefined>): 
   return 'inprogress';
 }
 
-export function createWorkStateRollup(issueOrRelease: IssueOrRelease, children: WorkStateChild[]): WorkStateRollup {
+function ownWorkType(issueOrRelease: IssueOrRelease): WorkType | undefined {
+  return isDerivedIssue(issueOrRelease) ? (issueOrRelease.derivedStatus?.workType ?? undefined) : undefined;
+}
+
+function mergeWorkTypeIssueKeys(all: WorkTypeIssueKeys[]): WorkTypeIssueKeys {
+  const merged: WorkTypeIssueKeys = {};
+  for (const type of workTypes) {
+    const keys = [...new Set(all.flatMap((keysByType) => keysByType[type] ?? []))];
+    if (keys.length) merged[type] = keys;
+  }
+  return merged;
+}
+
+export function createWorkStateRollup(
+  issueOrRelease: IssueOrRelease,
+  children: WorkStateChild[],
+  childWorkTypeIssueKeys: WorkTypeIssueKeys[] = [],
+): WorkStateRollup {
   const own = isDerivedIssue(issueOrRelease) ? getOwnWorkState(issueOrRelease.statusCategory) : null;
   const childrenState = combineWorkStates(children.map((child) => child.state));
+  const fromChildren = mergeWorkTypeIssueKeys(childWorkTypeIssueKeys);
+  const type = ownWorkType(issueOrRelease);
+  const workTypeIssueKeys = Object.keys(fromChildren).length || !type ? fromChildren : { [type]: [issueOrRelease.key] };
   return {
     own,
     children: childrenState,
     state: combineWorkStates([own, childrenState]),
     childStates: children,
+    workTypeIssueKeys,
   };
 }
 
-type WorkStateRollupData = { child: WorkStateChild; rollup: WorkStateRollup };
+type WorkStateRollupData = {
+  child: WorkStateChild;
+  rollup: WorkStateRollup;
+  /** This item and everything under it, per work type — what its parent's lanes count. */
+  combinedWorkTypeIssueKeys: WorkTypeIssueKeys;
+};
 
 export function rollupWorkStates<T>(
   issuesOrReleases: IssueOrRelease<T>[],
@@ -70,12 +105,16 @@ export function rollupWorkStates<T>(
   const groupedIssues = groupIssuesByHierarchyLevelOrType(issuesOrReleases, rollupTimingLevelsAndCalculations);
   const rolledUp = rollupGroupedHierarchy<T, {}, WorkStateRollupData>(groupedIssues, {
     createRollupDataFromParentAndChild(issueOrRelease, children) {
+      const childKeys = children.map(({ combinedWorkTypeIssueKeys }) => combinedWorkTypeIssueKeys);
       const rollup = createWorkStateRollup(
         issueOrRelease,
         children.map(({ child }) => child),
+        childKeys,
       );
+      const type = ownWorkType(issueOrRelease);
       return {
         rollup,
+        combinedWorkTypeIssueKeys: mergeWorkTypeIssueKeys([...childKeys, type ? { [type]: [issueOrRelease.key] } : {}]),
         child: {
           key: issueOrRelease.key,
           summary: issueOrRelease.summary,

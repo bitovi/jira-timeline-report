@@ -87,4 +87,26 @@ describe('rollupWorkStates', () => {
     expect(result['R-1']).toMatchObject({ own: null, children: 'done', state: 'done' });
     expect(result['R-2']).toMatchObject({ own: null, children: null, state: null });
   });
+
+  it("collects each work type's issues for lanes, whether or not they have dates", () => {
+    const typed = (key: string, workType: string, parentKey: string) =>
+      ({ ...issue(key, 'Story', 'To Do', parentKey), derivedStatus: { workType } }) as IssueOrRelease;
+    const result = byKey(
+      rollupWorkStates(
+        [
+          issue('I-1', 'Initiative', 'To Do'),
+          issue('E-1', 'Epic', 'To Do', 'I-1'),
+          typed('S-1', 'dev', 'E-1'),
+          typed('S-2', 'dev', 'E-1'),
+          typed('S-3', 'qa', 'E-1'),
+        ],
+        levels,
+      ),
+    );
+
+    expect(result['E-1'].workTypeIssueKeys).toEqual({ dev: ['S-1', 'S-2'], qa: ['S-3'] });
+    expect(result['I-1'].workTypeIssueKeys).toEqual({ dev: ['S-1', 'S-2'], qa: ['S-3'] });
+    // A story with nothing under it falls back to its own work type, like the timing lanes.
+    expect(result['S-1'].workTypeIssueKeys).toEqual({ dev: ['S-1'] });
+  });
 });

@@ -235,6 +235,15 @@ Edge cases the rules above didn't cover:
   (`src/react/reports/shared/timeline/helpers/ColorByContext.tsx`). The footer key and Theme panel
   take `colorBy` as a prop from their wrappers.
 
+- **Undated work counts in Jira mode:** a lane's Jira color comes from every loaded issue of that
+  work type, including issues without dates (`workState.workTypeIssueKeys`). The timing lanes
+  still list only dated issues.
+- **Undated markers are colored in Jira mode:** the Gantt's ∅ circle and the Cards ∅ square keep the
+  ∅ but are filled with the item's Jira color (and the circle is striped when parent and children
+  disagree). Dates mode keeps the plain ∅.
+- **Hover tooltip:** ordinary Gantt rows only have the dates hover tooltip, so in Jira mode it also
+  shows the mismatch message and up to five disagreeing children.
+
 ## Out of scope
 
 - Switching the default to Jira status (a later change after rollout and testing).

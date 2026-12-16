@@ -163,6 +163,8 @@ describe('buildBoard', () => {
     expect(card.status).toBe('notstarted');
     expect(new Set(card.headerColumns.map((column) => column.status))).toEqual(new Set(['notstarted']));
     expect(new Set(card.statusRows.map((row) => row.status))).toEqual(new Set(['notstarted']));
-    expect(new Set(card.matrixRows.flatMap((row) => row.cells))).toEqual(new Set(['notstarted', 'na', 'nodate']));
+    expect(new Set(card.matrixRows.flatMap((row) => row.cells))).toEqual(
+      new Set(['notstarted', 'na', 'nodate:notstarted']),
+    );
   });
 });

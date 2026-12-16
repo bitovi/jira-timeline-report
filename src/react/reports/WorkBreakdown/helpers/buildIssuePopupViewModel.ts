@@ -75,7 +75,7 @@ export const buildIssuePopupViewModel = (issue: IssueOrRelease, colorBy: ColorBy
 
   const workTypeRows: IssuePopupWorkTypeRow[] = WORK_TYPES.map((type) => {
     const wt = issue.rollupStatuses[type];
-    const hasWork = Boolean(wt?.issueKeys?.length);
+    const hasWork = Boolean(wt?.issueKeys?.length || (colorBy === 'jira' && wt?.jiraIssueKeys?.length));
     const status = getDrawnStatus(wt, colorBy);
     const slip = hasWork ? dateSlip(wt ?? {}) : { kind: 'none' as const };
 

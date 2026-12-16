@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeChildMismatch } from './childMismatch';
+import { buildChildMismatchNote, describeChildMismatch } from './childMismatch';
 import type { ChildMismatch } from '../types';
 
 const story = (key: string, state: 'done' | 'inprogress' | 'todo') => ({ key, summary: key, type: 'Story', state });
@@ -49,5 +49,13 @@ describe('describeChildMismatch', () => {
     expect(describeChildMismatch('Epic', mismatch).message).toBe(
       'This epic is Done, but 2 child issues are still open:',
     );
+  });
+
+  it('builds a hover note listing up to five children', () => {
+    const issues = ['S-1', 'S-2', 'S-3', 'S-4', 'S-5', 'S-6', 'S-7'].map((key) => story(key, 'inprogress'));
+    const note = buildChildMismatchNote('Epic', { own: 'done', children: 'inprogress', issues });
+    expect(note.message).toBe('This epic is Done, but 7 stories are still open:');
+    expect(note.items).toEqual(['S-1 S-1', 'S-2 S-2', 'S-3 S-3', 'S-4 S-4', 'S-5 S-5']);
+    expect(note.more).toBe(2);
   });
 });
