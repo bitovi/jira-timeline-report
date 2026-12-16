@@ -1,7 +1,8 @@
 import type { IssueOrRelease, PlottedIssue } from '../types';
 import { roundAndShiftDueDate } from '../../../../utils/date/round-and-shift-due-date';
 import { calculatePositionPercentages } from './positioning';
-import { getStatusColorClass } from '../../shared/timeline';
+import { getDrawnStatus, getStatusColorClass } from '../../shared/timeline';
+import type { ColorBy } from '../../shared/timeline';
 
 const labelOf = (issue: IssueOrRelease): string => issue.names?.shortVersion || issue.summary;
 
@@ -17,6 +18,8 @@ export interface PlotConfig {
   lastDay: Date;
   /** Density flag (> 20 issues) → smaller markers and text. */
   isLotsOfIssues: boolean;
+  /** Which color to draw: the rollup `status` (dates) or `jiraColor`. Defaults to dates. */
+  colorBy?: ColorBy;
 }
 
 /**
@@ -27,7 +30,7 @@ export interface PlotConfig {
  * range — without duplicating the mapping logic.
  */
 export const computePlottedIssues = (issues: IssueOrRelease[], config: PlotConfig): PlottedIssue[] => {
-  const { widthsByText, roundTo, widthOfArea, firstDay, lastDay, isLotsOfIssues } = config;
+  const { widthsByText, roundTo, widthOfArea, firstDay, lastDay, isLotsOfIssues, colorBy = 'dates' } = config;
 
   return issues.map((issue) => {
     const textWidth = widthsByText.get(labelOf(issue)) ?? 0;
@@ -42,7 +45,7 @@ export const computePlottedIssues = (issues: IssueOrRelease[], config: PlotConfi
       key: issue.key,
       issue,
       ...positions,
-      statusColorClass: getStatusColorClass(issue.rollupStatuses.rollup.status),
+      statusColorClass: getStatusColorClass(getDrawnStatus(issue.rollupStatuses.rollup, colorBy)),
       textSize: isLotsOfIssues ? 'text-xs' : '',
       markerRadius: isLotsOfIssues ? 6 : 8,
     };

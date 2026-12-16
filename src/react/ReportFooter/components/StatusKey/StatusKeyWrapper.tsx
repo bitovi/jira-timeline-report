@@ -8,14 +8,16 @@ import { StorageProvider } from '../../../services/storage';
 import { queryClient } from '../../../services/query';
 import Skeleton from '../../../components/Skeleton';
 import routeData from '../../../../canjs/routing/route-data';
+import { useRouteData } from '../../../hooks/useRouteData';
 
 const StatusKeyWrapper: FC = () => {
+  const [colorBy] = useRouteData<string>('colorBy');
   return (
     <FlagsProvider>
       <Suspense fallback={<Skeleton />}>
         <QueryClientProvider client={queryClient}>
           <StorageProvider storage={routeData.storage}>
-            <StatusKey />
+            <StatusKey colorBy={colorBy === 'jira' ? 'jira' : 'dates'} />
           </StorageProvider>
         </QueryClientProvider>
       </Suspense>

@@ -23,7 +23,10 @@ import { Accordion, AccordionContent, AccordionTitle } from '../../../components
 import ColorRow from './components/ColorRow';
 import FontPicker from './components/FontPicker';
 
-interface ThemeProps {}
+interface ThemeProps {
+  /** The report's "Color by" mode, which names the status colors. Defaults to dates. */
+  colorBy?: 'dates' | 'jira';
+}
 
 /**
  * Global appearance settings: the app-wide font, the eight status colors, and the report-of-reports
@@ -40,7 +43,7 @@ interface ThemeProps {}
  * Jira's search index lagging the write) would ask to be saved again, forever. See the revert of
  * e528ebae.
  */
-const ThemeView: FC<ThemeProps> = () => {
+const ThemeView: FC<ThemeProps> = ({ colorBy = 'dates' }) => {
   const theme = useTheme();
   const font = useFont();
 
@@ -98,7 +101,7 @@ const ThemeView: FC<ThemeProps> = () => {
 
         <ThemeGroup title="Status colors">
           {statusItems.map((item) => (
-            <ColorRow key={item.label} item={item} onChange={updateColor} />
+            <ColorRow key={item.label} item={item} onChange={updateColor} colorBy={colorBy} />
           ))}
         </ThemeGroup>
 

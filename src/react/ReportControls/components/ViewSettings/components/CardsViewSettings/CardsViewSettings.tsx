@@ -4,6 +4,7 @@ import React from 'react';
 
 import SettingsSection from '../../shared/components/SettingsSection';
 import CardsMode from '../../shared/components/CardsMode';
+import ColorBy from '../../shared/components/ColorBy';
 import StatusesShownAsPlanning from '../../shared/components/StatusesShownAsPlanning';
 
 /**
@@ -18,6 +19,9 @@ const CardsViewSettings: FC = () => (
   <div>
     <SettingsSection title="cards mode" centered>
       <CardsMode />
+    </SettingsSection>
+    <SettingsSection title="color by" centered>
+      <ColorBy />
     </SettingsSection>
     <SettingsSection title="statuses shown as planning" centered>
       <StatusesShownAsPlanning />

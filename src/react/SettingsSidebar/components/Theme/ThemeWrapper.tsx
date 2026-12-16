@@ -8,16 +8,18 @@ import Heading from '@atlaskit/heading';
 import LinkButton from '../../../components/LinkButton';
 import Skeleton from '../../../components/Skeleton';
 import Theme from './Theme';
+import { useRouteData } from '../../../hooks/useRouteData';
 
 interface ThemeWrapper {
   onBackButtonClicked: () => void;
 }
 
 const ViewReportsWrapper: FC<ThemeWrapper> = ({ onBackButtonClicked, ...props }) => {
+  const [colorBy] = useRouteData<string>('colorBy');
   return (
     <ErrorBoundary fallback={<ThemeError onBackButtonClicked={onBackButtonClicked} />}>
       <Suspense fallback={<ThemeSkeleton {...props} />}>
-        <Theme {...props} />
+        <Theme {...props} colorBy={colorBy === 'jira' ? 'jira' : 'dates'} />
       </Suspense>
     </ErrorBoundary>
   );

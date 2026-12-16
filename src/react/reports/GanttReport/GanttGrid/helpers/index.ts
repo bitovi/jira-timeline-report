@@ -9,3 +9,4 @@ export * from './density';
 export * from './status';
 export * from './datesTooltip';
 export * from './getChildren';
+export * from './childMismatch';

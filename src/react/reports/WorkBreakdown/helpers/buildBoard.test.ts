@@ -143,4 +143,26 @@ describe('buildBoard', () => {
       expect(board.cards.find((c) => c.key === 'C-3')!.matrixRows.map((r) => r.key)).toEqual(['D-2', 'D-4']);
     });
   });
+
+  test('draws jiraColor everywhere in Jira status mode', () => {
+    const recolor = (issue: (typeof allIssues)[number]) => ({
+      ...issue,
+      rollupStatuses: Object.fromEntries(
+        Object.entries(issue.rollupStatuses).map(([key, value]) => [
+          key,
+          value && { ...value, jiraColor: 'notstarted' },
+        ]),
+      ) as typeof issue.rollupStatuses,
+    });
+    const all = allIssues.map(recolor);
+    const primaries = all.filter((issue) => primaryIssues.some((primary) => primary.key === issue.key));
+
+    expect(buildBoard(primaries, all, 'breakdown').cards[0].status).toBe('ontrack');
+
+    const [card] = buildBoard(primaries, all, 'breakdown', [], [], [], 'jira').cards;
+    expect(card.status).toBe('notstarted');
+    expect(new Set(card.headerColumns.map((column) => column.status))).toEqual(new Set(['notstarted']));
+    expect(new Set(card.statusRows.map((row) => row.status))).toEqual(new Set(['notstarted']));
+    expect(new Set(card.matrixRows.flatMap((row) => row.cells))).toEqual(new Set(['notstarted', 'na', 'nodate']));
+  });
 });

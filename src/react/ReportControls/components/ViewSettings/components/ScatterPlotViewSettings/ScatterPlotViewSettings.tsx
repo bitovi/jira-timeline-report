@@ -7,6 +7,7 @@ import SortBy from '../../shared/components/SortBy';
 import GroupBy from '../../shared/components/GroupBy';
 import Hr from '../../../../../components/Hr';
 import RoundDatesTo from '../../shared/components/RoundDatesTo';
+import ColorBy from '../../shared/components/ColorBy';
 import StatusesShownAsPlanning from '../../shared/components/StatusesShownAsPlanning';
 import { useSelectedIssueType } from '../../../../../services/issues';
 
@@ -28,6 +29,9 @@ const ScatterPlotViewSettings: FC = () => {
       <Hr />
       <SettingsSection title="round dates to" centered>
         <RoundDatesTo />
+      </SettingsSection>
+      <SettingsSection title="color by" centered>
+        <ColorBy />
       </SettingsSection>
       <Hr />
       {/* Kept after the secondary slot was deleted: `planningStatuses` feeds the view model's

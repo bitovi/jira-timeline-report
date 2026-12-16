@@ -4,6 +4,15 @@ import { WithBlockedStatuses } from '../../rollup/blocked-status-issues/blocked-
 import { WithDateRollup } from '../../rollup/dates/dates';
 import { isDerivedIssue, IssueOrRelease } from '../../rollup/rollup';
 import { WithWarningIssues } from '../../rollup/warning-issues/warning-issues';
+import {
+  combineWorkStates,
+  createWorkStateRollup,
+  getOwnWorkState,
+  WithWorkState,
+  WorkState,
+  WorkStateChild,
+  WorkStateRollup,
+} from '../../rollup/work-state/work-state';
 import { notEmpty } from '../../shared/helpers';
 import { DateAndIssueKeys, WithWorkTypeRollups } from '../work-type/work-type';
 
@@ -19,6 +28,31 @@ type PeriodStatus = {
 };
 
 /**
+ * The color drawn in "Color by: Jira status" mode. Reuses the `status` keys so theme colors apply
+ * unchanged. See spec/047-status-timing-mismatch/proposal-b.md.
+ */
+export type JiraColor =
+  | 'complete'
+  | 'ontrack'
+  | 'notstarted'
+  | 'blocked'
+  | 'warning'
+  | 'behind'
+  | 'ahead'
+  | 'new'
+  | 'unknown';
+
+/** Set when an item's own Jira status disagrees with its children's combined state. */
+export type ChildMismatch = {
+  own: WorkState;
+  children: WorkState;
+  /** The children that disagree with the parent, for the tooltip. */
+  issues: WorkStateChild[];
+};
+
+type JiraColorData = { jiraColor?: JiraColor };
+
+/**
  * Three independent, pure date comparisons ({@link calculateNewlyFlags}) — NOT reconstructed
  * status categories. Only meaningful on `rollup` (not per-work-type lanes).
  */
@@ -30,9 +64,10 @@ export type NewlyFlags = {
 
 type DatesIssueKeysLastPeriodAndStatus = Partial<DateAndIssueKeys> & {
   lastPeriod?: Partial<DateAndIssueKeys> | null;
-} & PeriodStatus;
+} & PeriodStatus &
+  JiraColorData;
 
-type RollupTimingData = DatesIssueKeysLastPeriodAndStatus & Partial<NewlyFlags>;
+type RollupTimingData = DatesIssueKeysLastPeriodAndStatus & Partial<NewlyFlags> & { childMismatch?: ChildMismatch };
 
 type TimingData = {
   [key in (typeof workTypeWithChildren)[number]]?: DatesIssueKeysLastPeriodAndStatus;
@@ -90,6 +125,7 @@ export function calculateReportStatuses<
     WithWorkTypeRollups &
     WithBlockedStatuses &
     WithWarningIssues &
+    Partial<WithWorkState> &
     WithIssueLastPeriod<WithDateRollup & WithWorkTypeRollups>,
 >(issues: IssueOrRelease<T>[], when: Date): IssueOrRelease<T & WithRollupStatus>[] {
   const getIssuesByKeys = makeGetIssuesByKeys(issues);
@@ -117,8 +153,9 @@ function calculateStatuses<
     WithWorkTypeRollups &
     WithBlockedStatuses &
     WithWarningIssues &
+    Partial<WithWorkState> &
     WithIssueLastPeriod<WithDateRollup & WithWorkTypeRollups>,
-  U extends IssueOrRelease & WithBlockedStatuses,
+  U extends IssueOrRelease & WithBlockedStatuses & Partial<WithWarningIssues> & Partial<WithWorkState>,
 >(issueWithPriorTiming: IssueOrRelease<T>, getIssuesByKeys: (keys: string[]) => U[], when: Date) {
   const timingData = prepareTimingData(issueWithPriorTiming);
 
@@ -161,6 +198,20 @@ function calculateStatuses<
       when,
     ),
   );
+
+  // "Color by: Jira status" — computed alongside `status`, which it never changes.
+  const workState = getWorkState(issueWithPriorTiming);
+  timingData.rollup.jiraColor = getJiraColor({
+    // A release has no status of its own, so its issues' combined state stands in.
+    state: isIssue ? workState.own : workState.state,
+    blocked: isIssue && !!issueWithPriorTiming.blockedStatusIssues?.length,
+    warning: isIssue && !!issueWithPriorTiming.warningIssues?.length,
+    timing: timingOverride(timingData.rollup),
+  });
+  const childMismatch = getChildMismatch(workState);
+  if (childMismatch) {
+    timingData.rollup.childMismatch = childMismatch;
+  }
 
   // do all the others
   for (let workCategory of workTypes) {
@@ -219,10 +270,65 @@ function prepareTimingData<
   return timingData;
 }
 
-function setWorkTypeStatus<T extends IssueOrRelease & WithBlockedStatuses>(
-  timingData: DatesIssueKeysLastPeriodAndStatus,
-  getIssuesByKeys: (keys: string[]) => T[],
-) {
+function getWorkState(issueOrRelease: IssueOrRelease & Partial<WithWorkState>): WorkStateRollup {
+  return issueOrRelease.workState ?? createWorkStateRollup(issueOrRelease, []);
+}
+
+/**
+ * The Jira status mode's base color, in priority order: Done, Blocked, Warning, Behind/Ahead/New,
+ * In Progress, To Do. Nothing overrides Done, and dates never make a bar green or gray.
+ */
+export function getJiraColor({
+  state,
+  blocked,
+  warning,
+  timing,
+}: {
+  state: WorkState | null;
+  blocked: boolean;
+  warning: boolean;
+  timing: 'behind' | 'ahead' | 'new' | null;
+}): JiraColor {
+  if (state === 'done') return 'complete';
+  if (blocked) return 'blocked';
+  if (warning) return 'warning';
+  if (timing) return timing;
+  if (state === 'inprogress') return 'ontrack';
+  return 'notstarted';
+}
+
+/**
+ * Whether an item's own status disagrees with its children's combined state. In Progress over
+ * all-To-Do children is a normal kickoff, not a disagreement.
+ */
+export function getChildMismatch(workState: WorkStateRollup): ChildMismatch | undefined {
+  const { own, children, childStates } = workState;
+  if (!own || !children || own === children) return undefined;
+  if (own === 'inprogress' && children === 'todo') return undefined;
+  return {
+    own,
+    children,
+    issues: own === 'inprogress' ? childStates : childStates.filter((child) => child.state !== own),
+  };
+}
+
+/** `timedStatus`'s Behind / Ahead / New checks, without its "dates have passed" rule. */
+function timingOverride(timedRecord: DatesIssueKeysLastPeriodAndStatus): 'behind' | 'ahead' | 'new' | null {
+  if (timedRecord.due == null) return null;
+  if (timedRecord.lastPeriod?.due) {
+    const due = roundDateByRoundToParam.end(timedRecord.due);
+    const lastDue = roundDateByRoundToParam.end(timedRecord.lastPeriod.due);
+    if (due > lastDue) return 'behind';
+    if (due < lastDue) return 'ahead';
+  } else if (!timedRecord.lastPeriod) {
+    return 'new';
+  }
+  return null;
+}
+
+function setWorkTypeStatus<
+  T extends IssueOrRelease & WithBlockedStatuses & Partial<WithWarningIssues> & Partial<WithWorkState>,
+>(timingData: DatesIssueKeysLastPeriodAndStatus, getIssuesByKeys: (keys: string[]) => T[]) {
   // compare the parent status ... could be before design, after UAT and we should warn
   // what about blocked on any child?
 
@@ -242,6 +348,22 @@ function setWorkTypeStatus<T extends IssueOrRelease & WithBlockedStatuses>(
     timingData.statusFrom = { message: 'This or a child is in a blocked status' };
   } else {
     Object.assign(timingData, timedStatus(timingData));
+  }
+
+  if (!timingData.issueKeys?.length) {
+    timingData.jiraColor = 'unknown';
+  } else {
+    const laneIssues = getIssuesByKeys(timingData.issueKeys);
+    timingData.jiraColor = getJiraColor({
+      state: combineWorkStates(
+        laneIssues.map((issue) =>
+          isDerivedIssue(issue) ? (issue.workState?.state ?? getOwnWorkState(issue.statusCategory)) : null,
+        ),
+      ),
+      blocked: laneIssues.some((issue) => issue?.blockedStatusIssues?.length),
+      warning: laneIssues.some((issue) => issue?.warningIssues?.length),
+      timing: timingOverride(timingData),
+    });
   }
 }
 

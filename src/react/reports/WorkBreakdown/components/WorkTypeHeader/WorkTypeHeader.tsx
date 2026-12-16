@@ -1,6 +1,7 @@
 import React from 'react';
 import type { WorkTypeColumn } from '../../types';
 import { formatDate, getStatusColorClass, getStatusLabel } from '../../helpers';
+import { useColorBy } from '../../../shared/timeline/helpers/ColorByContext';
 import type { SwatchSize } from '../StatusSwatch';
 
 const LETTER_SIZE: Record<SwatchSize, string> = {
@@ -23,34 +24,39 @@ const slipClass = (kind: WorkTypeColumn['slip']['kind']): string =>
  * The matrix header cells: a colored work-type letter chip (d/D/Q/U) above its rollup date, with a
  * slip/ahead prior date below. Renders one grid cell per column (the caller supplies the grid).
  */
-export const WorkTypeHeader: React.FC<WorkTypeHeaderProps> = ({ columns, size = 'md' }) => (
-  <>
-    {columns.map((column) => {
-      const dueLabel = formatDate(column.due);
-      const tip =
-        `${column.type}: ${getStatusLabel(column.status)}` +
-        (dueLabel ? ` · due ${dueLabel}` : '') +
-        (column.slip.label ? ` (was ${column.slip.label})` : '');
+export const WorkTypeHeader: React.FC<WorkTypeHeaderProps> = ({ columns, size = 'md' }) => {
+  const colorBy = useColorBy();
+  return (
+    <>
+      {columns.map((column) => {
+        const dueLabel = formatDate(column.due);
+        const tip =
+          `${column.type}: ${getStatusLabel(column.status, colorBy)}` +
+          (dueLabel ? ` · due ${dueLabel}` : '') +
+          (column.slip.label ? ` (was ${column.slip.label})` : '');
 
-      return (
-        <div
-          key={column.type}
-          className="flex flex-col items-center gap-0.5 px-1 py-1.5 border-b border-neutral-40"
-          title={tip}
-        >
-          <span
-            className={`inline-flex items-center justify-center rounded jirasm font-mono font-bold ${getStatusColorClass(
-              column.status,
-            )} ${LETTER_SIZE[size]}`}
+        return (
+          <div
+            key={column.type}
+            className="flex flex-col items-center gap-0.5 px-1 py-1.5 border-b border-neutral-40"
+            title={tip}
           >
-            {column.symbol}
-          </span>
-          <span className="text-[8px] font-medium text-neutral-300 nowrap">{dueLabel || '—'}</span>
-          {column.slip.label ? (
-            <span className={`text-[8px] font-medium nowrap ${slipClass(column.slip.kind)}`}>{column.slip.label}</span>
-          ) : null}
-        </div>
-      );
-    })}
-  </>
-);
+            <span
+              className={`inline-flex items-center justify-center rounded jirasm font-mono font-bold ${getStatusColorClass(
+                column.status,
+              )} ${LETTER_SIZE[size]}`}
+            >
+              {column.symbol}
+            </span>
+            <span className="text-[8px] font-medium text-neutral-300 nowrap">{dueLabel || '—'}</span>
+            {column.slip.label ? (
+              <span className={`text-[8px] font-medium nowrap ${slipClass(column.slip.kind)}`}>
+                {column.slip.label}
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </>
+  );
+};

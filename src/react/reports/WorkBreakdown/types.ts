@@ -50,6 +50,8 @@ export interface DateDrivenBy {
 /** The rolled-up status/dates for a single work type on an issue. */
 export interface WorkTypeRollup {
   status?: string;
+  /** The color drawn in "Color by: Jira status" mode. */
+  jiraColor?: string;
   due?: Date | null;
   start?: Date | null;
   issueKeys?: string[];
@@ -62,6 +64,8 @@ export interface WorkTypeRollup {
 /** The overall rolled-up status/dates for an issue. */
 export interface RollupStatus {
   status: string;
+  /** The color drawn in "Color by: Jira status" mode. */
+  jiraColor?: string;
   due?: Date | null;
   start?: Date | null;
   lastPeriod?: LastPeriod | null;

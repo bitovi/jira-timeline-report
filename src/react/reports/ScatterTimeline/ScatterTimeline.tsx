@@ -22,6 +22,8 @@ import {
   GridLines,
   StatusLegend,
   DateRangeEmptyState,
+  ColorByProvider,
+  toColorBy,
 } from '../shared/timeline';
 import type { GroupByOption, AncestorRef } from '../shared/timeline';
 import { useMeasuredTextWidths } from './hooks/useMeasuredTextWidths';
@@ -62,6 +64,16 @@ const NO_DERIVED_ISSUES_OBS: CanObservable<AncestorRef[]> = {
   off: () => undefined,
 };
 
+/** Stable no-op observable used when `colorByObs` isn't supplied (color by dates). */
+const NO_COLOR_BY_OBS: CanObservable<string> = {
+  value: 'dates',
+  getData: () => 'dates',
+  get: () => 'dates',
+  set: () => undefined,
+  on: () => undefined,
+  off: () => undefined,
+};
+
 /** Fixed width (px) of the group-label gutter column, shown when grouping is active. */
 const GUTTER_WIDTH_PX = 200;
 
@@ -83,6 +95,8 @@ export interface ScatterTimelineProps {
   filteredDerivedIssuesObs?: CanObservable<AncestorRef[]>;
   /** `routeData.roundTo` — rounding strategy for due dates. */
   roundToObs: CanObservable<string>;
+  /** `'jira'` colors markers by each item's own Jira status; anything else by dates. Optional. */
+  colorByObs?: CanObservable<string>;
   /** `routeData.groupBy` — band the plotted issues by parent/team/project. Defaults to `''` (no grouping). */
   groupByObs?: CanObservable<string>;
   /**
@@ -114,6 +128,7 @@ const labelOf = (issue: IssueOrRelease): string => issue.names?.shortVersion || 
 export const ScatterTimeline: React.FC<ScatterTimelineProps> = (props) => {
   const issues = useCanObservable(props.primaryIssuesOrReleasesObs);
   const roundTo = useCanObservable(props.roundToObs);
+  const colorBy = toColorBy(useCanObservable(props.colorByObs ?? NO_COLOR_BY_OBS));
   const allIssuesForGrouping = useCanObservable(props.allIssuesOrReleasesObs ?? props.primaryIssuesOrReleasesObs);
   const allDerivedIssuesForGrouping = useCanObservable(props.filteredDerivedIssuesObs ?? NO_DERIVED_ISSUES_OBS);
   const groupBy = useCanObservable(props.groupByObs ?? NO_GROUP_BY_OBS) as GroupByOption;
@@ -187,6 +202,7 @@ export const ScatterTimeline: React.FC<ScatterTimelineProps> = (props) => {
       firstDay,
       lastDay,
       isLotsOfIssues,
+      colorBy,
     });
     const groups = groupIssues(plotted, allIssuesForGrouping, groupBy, (p) => p.issue, allDerivedIssuesForGrouping);
     return groups.map((group) => ({ ...group, rows: packIssuesIntoRowsWithSides(group.issues) }));
@@ -203,6 +219,7 @@ export const ScatterTimeline: React.FC<ScatterTimelineProps> = (props) => {
       roundTo,
       widthOfArea,
       isLotsOfIssues,
+      colorBy,
       initialQuartersAndMonths,
       allIssuesForGrouping,
       allDerivedIssuesForGrouping,
@@ -239,6 +256,7 @@ export const ScatterTimeline: React.FC<ScatterTimelineProps> = (props) => {
       roundTo,
       widthOfArea,
       isLotsOfIssues,
+      colorBy,
       firstDay,
       lastDay,
       allIssuesForGrouping,
@@ -258,72 +276,74 @@ export const ScatterTimeline: React.FC<ScatterTimelineProps> = (props) => {
     // `isolate` keeps the report's internal layering (group bands at 0/5, issue markers at 100/101)
     // inside its own stacking context. Without it those z-indexes resolve against the root stacking
     // context and paint over body-portaled overlays like the Saved Reports page (z-50).
-    <div ref={containerRef} className="isolate" style={{ overflow: 'hidden' }}>
-      {showEmptyRangeState ? (
-        <DateRangeEmptyState />
-      ) : (
-        <div
-          style={{
-            display: 'grid',
-            width: '100%',
-            gridTemplateColumns,
-            gridTemplateRows: `auto auto repeat(${totalRowCount}, auto)`,
-          }}
-        >
-          <QuarterAndMonthHeaders
-            quarters={quartersAndMonths.quarters}
-            months={quartersAndMonths.months}
-            columnOffset={showGutter ? 1 : 0}
-          />
+    <ColorByProvider colorBy={colorBy}>
+      <div ref={containerRef} className="isolate" style={{ overflow: 'hidden' }}>
+        {showEmptyRangeState ? (
+          <DateRangeEmptyState />
+        ) : (
+          <div
+            style={{
+              display: 'grid',
+              width: '100%',
+              gridTemplateColumns,
+              gridTemplateRows: `auto auto repeat(${totalRowCount}, auto)`,
+            }}
+          >
+            <QuarterAndMonthHeaders
+              quarters={quartersAndMonths.quarters}
+              months={quartersAndMonths.months}
+              columnOffset={showGutter ? 1 : 0}
+            />
 
-          <TodayLine
-            marginLeftPercent={todayMargin}
-            monthCount={monthCount}
-            rowCount={totalRowCount}
-            columnOffset={showGutter ? 1 : 0}
-          />
+            <TodayLine
+              marginLeftPercent={todayMargin}
+              monthCount={monthCount}
+              rowCount={totalRowCount}
+              columnOffset={showGutter ? 1 : 0}
+            />
 
-          <GridLines monthCount={monthCount} rowCount={totalRowCount} columnOffset={showGutter ? 1 : 0} />
+            <GridLines monthCount={monthCount} rowCount={totalRowCount} columnOffset={showGutter ? 1 : 0} />
 
-          {
-            bands.reduce<{ elements: React.ReactNode[]; rowOffset: number }>(
-              (acc, band, bandIndex) => {
-                acc.elements.push(
-                  <GroupBand
-                    key={band.key}
-                    title={band.title}
-                    rows={band.rows}
-                    monthCount={monthCount}
-                    rowOffset={acc.rowOffset}
-                    showGutter={showGutter}
-                    bandIndex={bandIndex}
-                    isLotsOfIssues={isLotsOfIssues}
-                  />,
-                );
-                acc.rowOffset += band.rows.length;
-                return acc;
-              },
-              { elements: [], rowOffset: 0 },
-            ).elements
-          }
-        </div>
-      )}
-      {(filteredIssues.length > 0 || undatedIssues.length > 0 || hasDateRange) && (
-        <div className="mt-2 pt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <StatusLegend issues={filteredIssues} />
-            {hasDateRange && (
-              <span className="text-xs text-neutral-500">
-                Showing {filteredIssues.length} of {datedIssues.length}
-              </span>
-            )}
+            {
+              bands.reduce<{ elements: React.ReactNode[]; rowOffset: number }>(
+                (acc, band, bandIndex) => {
+                  acc.elements.push(
+                    <GroupBand
+                      key={band.key}
+                      title={band.title}
+                      rows={band.rows}
+                      monthCount={monthCount}
+                      rowOffset={acc.rowOffset}
+                      showGutter={showGutter}
+                      bandIndex={bandIndex}
+                      isLotsOfIssues={isLotsOfIssues}
+                    />,
+                  );
+                  acc.rowOffset += band.rows.length;
+                  return acc;
+                },
+                { elements: [], rowOffset: 0 },
+              ).elements
+            }
           </div>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <NoDatesKey issues={undatedIssues} />
-            <DateRangeKey issues={outsideRangeIssues} hasDateRange={hasDateRange} />
+        )}
+        {(filteredIssues.length > 0 || undatedIssues.length > 0 || hasDateRange) && (
+          <div className="mt-2 pt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <StatusLegend issues={filteredIssues} />
+              {hasDateRange && (
+                <span className="text-xs text-neutral-500">
+                  Showing {filteredIssues.length} of {datedIssues.length}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <NoDatesKey issues={undatedIssues} />
+              <DateRangeKey issues={outsideRangeIssues} hasDateRange={hasDateRange} />
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </ColorByProvider>
   );
 };

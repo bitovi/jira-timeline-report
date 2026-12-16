@@ -966,6 +966,12 @@ export class RouteData extends ObservableObject {
       Boolean,
       booleanParsing,
     ),
+    // How the Gantt, Scatter and Cards reports color bars: 'dates' (status from timing) or 'jira'
+    // (each item's own Jira status). See spec/047-status-timing-mismatch/proposal-b.md.
+    colorBy: saveJSONToUrlButAlsoLookAtReport_DataWrapper('colorBy', 'dates', String, {
+      parse: (x) => (x === 'jira' ? 'jira' : 'dates'),
+      stringify: (x) => '' + x,
+    }),
     openAutoSchedulerModal: {
       type: Boolean,
       defaultValue: false,

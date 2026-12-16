@@ -2,6 +2,7 @@ import React from 'react';
 import { computeBarPosition } from '../../helpers/barPosition';
 import { barCornerClass } from '../../helpers/barClasses';
 import { getStatusColorClass } from '../../../../shared/timeline/helpers/status';
+import { getDrawnStatus, getStripeStyle, useColorBy } from '../../../../shared/timeline/helpers';
 import { StatusCircle } from '../StatusCircle';
 import { ShadowBar } from '../ShadowBar';
 import { DatesTooltip } from '../DatesTooltip';
@@ -33,6 +34,7 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
 }) => {
   const rollup = issue.rollupStatuses.rollup;
   const density = densityClasses(isDense);
+  const colorBy = useColorBy();
 
   if (!rollup.start || !rollup.due) {
     return <StatusCircle variant="empty-set-current" isDense={isDense} />;
@@ -69,7 +71,7 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
                 <div
                   {...triggerProps}
                   ref={anchorRef}
-                  className={`${type}_time h-[6px] my-[1px] rounded-sm ${getStatusColorClass(work.status)} relative`}
+                  className={`${type}_time h-[6px] my-[1px] rounded-sm ${getStatusColorClass(getDrawnStatus(work, colorBy))} relative`}
                   style={{ width: `${position.widthPercent}%`, marginLeft: `max(${position.marginLeftPercent}%, 1px)` }}
                 />
               )}
@@ -81,6 +83,8 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
   }
 
   const position = computeBarPosition(range, rollup, roundTo);
+  const rollupStatus = getDrawnStatus(rollup, colorBy);
+  const stripe = getStripeStyle(rollup, colorBy, { thin: position.endIsBeforeFirstDay });
 
   // NOTE: vertical spacing uses PADDING (not margin) on this wrapper, not the bar itself.
   // Margin on the bar would collapse through the intervening non-BFC `relative` divs up to
@@ -89,7 +93,7 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
   // (with margin) would stay collapsed to just the bar's content height, misaligning the
   // shadow vertically. Padding contributes to auto-height directly, avoiding that collapse.
   const currentBar = position.endIsBeforeFirstDay ? (
-    <StatusCircle variant="past-due" status={rollup.status} isDense={isDense} />
+    <StatusCircle variant="past-due" status={rollupStatus} stripe={stripe} isDense={isDense} />
   ) : (
     <div className="py-2">
       {/*
@@ -104,8 +108,12 @@ export const TimelineBar: React.FC<TimelineBarProps> = ({
             <div className="absolute" style={{ top: '-8px', bottom: '-8px', left: 0, right: 0 }} aria-hidden />
             <div
               ref={anchorRef}
-              className={`${density.bigBarSize} ${getStatusColorClass(rollup.status)} ${barCornerClass(position)} identifier-current-time relative z-30`}
-              style={{ width: `${position.widthPercent}%`, marginLeft: `max(${position.marginLeftPercent}%, 1px)` }}
+              className={`${density.bigBarSize} ${getStatusColorClass(rollupStatus)} ${stripe?.className ?? ''} ${barCornerClass(position)} identifier-current-time relative z-30`}
+              style={{
+                ...stripe?.style,
+                width: `${position.widthPercent}%`,
+                marginLeft: `max(${position.marginLeftPercent}%, 1px)`,
+              }}
             />
           </div>
         )}

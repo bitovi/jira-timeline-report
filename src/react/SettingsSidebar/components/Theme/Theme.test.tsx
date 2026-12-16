@@ -35,7 +35,7 @@ const renderWithWrappers = (config?: Partial<RenderConfig>) => {
   });
 
   const { props, storage }: RenderConfig = {
-    props: { onBackButtonClicked: vi.fn(), ...(config?.props ?? {}) },
+    props: { ...(config?.props ?? {}) },
     storage: {
       get,
       update,
@@ -58,10 +58,8 @@ const renderWithWrappers = (config?: Partial<RenderConfig>) => {
 };
 
 describe('Theme Component', () => {
-  const mockOnBackButtonClicked = vi.fn();
-
   it('renders without crashing', async () => {
-    renderWithWrappers({ props: { onBackButtonClicked: mockOnBackButtonClicked } });
+    renderWithWrappers();
 
     const themeHeading = await screen.findByText('Theme');
     expect(themeHeading).toBeInTheDocument();
@@ -107,6 +105,28 @@ describe('Theme Component', () => {
     // The row's index within its group is not its index in the theme array — a change must not
     // leak onto a neighbour.
     expect((await screen.findByLabelText<HTMLInputElement>('Complete color')).value).toBe(completeBefore);
+  });
+
+  it('names the base status colors by Jira status in Jira mode, still saving by the stored label', async () => {
+    const update = vi.fn(async (_key: string, _value: unknown) => {});
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderWithWrappers({ props: { colorBy: 'jira' }, storage: { update } });
+
+    const done = (await screen.findByLabelText('Done color')) as HTMLInputElement;
+    expect(screen.getByText('Jira status is Done')).toBeInTheDocument();
+    expect(screen.getByText('In Progress')).toBeInTheDocument();
+    expect(screen.getByText('To Do')).toBeInTheDocument();
+    expect(screen.getByText('Blocked')).toBeInTheDocument();
+    expect(screen.queryByText('Complete')).not.toBeInTheDocument();
+
+    fireEvent.change(done, { target: { value: '#123456' } });
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    vi.useRealTimers();
+
+    const saved = update.mock.calls.at(-1)?.[1] as Array<{ label: string; backgroundColor: string }>;
+    expect(saved.find(({ label }) => label === 'Complete')?.backgroundColor).toBe('#123456');
   });
 
   it('applies a color change to the css variable immediately, before any save', async () => {

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CellState } from '../../types';
 import { getStatusColorClass, getStatusLabel } from '../../helpers';
+import { useColorBy } from '../../../shared/timeline/helpers/ColorByContext';
 
 const SIZE_CLASS = {
   sm: 'w-3 h-3 text-[8px]',
@@ -26,6 +27,7 @@ export interface StatusSwatchProps {
  */
 export const StatusSwatch: React.FC<StatusSwatchProps> = ({ state, size = 'md', title }) => {
   const sizeClass = SIZE_CLASS[size];
+  const colorBy = useColorBy();
 
   if (state === 'na') {
     return (
@@ -52,8 +54,8 @@ export const StatusSwatch: React.FC<StatusSwatchProps> = ({ state, size = 'md', 
   return (
     <span
       className={`inline-block shrink-0 rounded jirasm ${getStatusColorClass(state)} ${sizeClass}`}
-      title={title ?? getStatusLabel(state)}
-      aria-label={getStatusLabel(state)}
+      title={title ?? getStatusLabel(state, colorBy)}
+      aria-label={getStatusLabel(state, colorBy)}
     />
   );
 };

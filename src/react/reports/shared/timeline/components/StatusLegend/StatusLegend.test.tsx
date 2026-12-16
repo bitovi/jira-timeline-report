@@ -3,6 +3,7 @@ import { describe, test, expect, afterEach } from 'vitest';
 import { render, screen, cleanup, within } from '@testing-library/react';
 import { StatusLegend } from './StatusLegend';
 import { makeIssue } from '../../fixtures';
+import { ColorByProvider } from '../../helpers';
 
 afterEach(cleanup);
 
@@ -43,5 +44,20 @@ describe('StatusLegend', () => {
     const labels = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(labels[0]).toContain('Complete');
     expect(labels[1]).toContain('Blocked');
+  });
+
+  test('counts and labels jiraColor in Jira status mode', () => {
+    render(
+      <ColorByProvider colorBy="jira">
+        <StatusLegend
+          issues={[
+            makeIssue({ key: 'C-1', status: 'complete', jiraColor: 'ontrack', due: new Date('2025-01-01') }),
+            makeIssue({ key: 'C-2', status: 'complete', jiraColor: 'complete', due: new Date('2025-01-02') }),
+          ]}
+        />
+      </ColorByProvider>,
+    );
+
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Done1', 'In Progress1']);
   });
 });

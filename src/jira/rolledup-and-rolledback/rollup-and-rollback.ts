@@ -10,6 +10,7 @@ import { addPercentComplete, WithPercentComplete } from '../rollup/percent-compl
 import { addReportingHierarchy, IssueOrRelease, WithReportingHierarchy } from '../rollup/rollup';
 import { rollupChildStatuses, WithChildStatuses } from '../rollup/child-statuses/child-statuses';
 import { rollupWarningIssues, WithWarningIssues } from '../rollup/warning-issues/warning-issues';
+import { rollupWorkStates, WithWorkState } from '../rollup/work-state/work-state';
 import {
   addHistoricalAdjustedEstimatedTime,
   FEATURE_HISTORICALLY_ADJUSTED_ESTIMATES,
@@ -24,6 +25,7 @@ export type WithRollups = WithReportingHierarchy &
   WithDateRollup &
   WithBlockedStatuses &
   WithWarningIssues &
+  WithWorkState &
   WithPercentComplete &
   WithChildStatuses &
   WithWorkTypeRollups &
@@ -70,7 +72,8 @@ function addRollups(derivedIssues: DerivedIssue[], rollupTimingLevelsAndCalculat
   const rolledUpDates = addRollupDates(reporting, rollupTimingLevelsAndCalculations);
   const rolledUpBlockers = rollupBlockedStatusIssues(rolledUpDates, rollupTimingLevelsAndCalculations);
   const rolledUpWarnings = rollupWarningIssues(rolledUpBlockers, rollupTimingLevelsAndCalculations);
-  const percentComplete = addPercentComplete(rolledUpWarnings, rollupTimingLevelsAndCalculations);
+  const rolledUpWorkStates = rollupWorkStates(rolledUpWarnings, rollupTimingLevelsAndCalculations);
+  const percentComplete = addPercentComplete(rolledUpWorkStates, rollupTimingLevelsAndCalculations);
   let childStatuses;
   if (FEATURE_HISTORICALLY_ADJUSTED_ESTIMATES()) {
     // NOTE not converting `historical-adjusted-estimated-time.js` to TS yet since it's experimental, per JMeyer

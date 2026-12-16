@@ -3,12 +3,14 @@ import type { FC } from 'react';
 import React from 'react';
 import Lozenge from '@atlaskit/lozenge';
 
-import { type ThemeItem } from '../../../../../../jira/theme';
+import { type ThemeItem, getThemeItemDisplay } from '../../../../../../jira/theme';
 
 export interface ColorRowProps {
   item: ThemeItem;
   /** Keyed by label, not index — the panel renders the theme in filtered groups. */
   onChange: (label: string, backgroundColor: string) => void;
+  /** Shows the label and description for this "Color by" mode. Defaults to dates. */
+  colorBy?: 'dates' | 'jira';
 }
 
 /**
@@ -20,8 +22,9 @@ export interface ColorRowProps {
  * every change to `document.documentElement` synchronously, so reading the var keeps this row and
  * the actual report in lockstep.
  */
-export const ColorRow: FC<ColorRowProps> = ({ item, onChange }) => {
-  const { label, description, backgroundColor, backgroundCssVar, textCssVar } = item;
+export const ColorRow: FC<ColorRowProps> = ({ item, onChange, colorBy = 'dates' }) => {
+  const { label, backgroundColor, backgroundCssVar, textCssVar } = item;
+  const display = getThemeItemDisplay(item, colorBy);
 
   return (
     <div className="flex gap-3 justify-between items-center">
@@ -36,14 +39,14 @@ export const ColorRow: FC<ColorRowProps> = ({ item, onChange }) => {
               color: `var(${textCssVar})`,
             }}
           >
-            {label}
+            {display.label}
           </Lozenge>
         </span>
-        <div className="text-xs text-slate-700">{description}</div>
+        <div className="text-xs text-slate-700">{display.description}</div>
       </div>
       <input
         type="color"
-        aria-label={`${label} color`}
+        aria-label={`${display.label} color`}
         className="flex-shrink-0 h-8 w-14"
         value={backgroundColor}
         onChange={({ target }) => onChange(label, target.value)}

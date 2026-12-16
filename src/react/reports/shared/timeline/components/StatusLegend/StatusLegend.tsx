@@ -1,6 +1,6 @@
 import React from 'react';
 import type { IssueOrRelease } from '../../types';
-import { countIssuesByStatus, getStatusColorClass, getStatusLabel } from '../../helpers';
+import { countIssuesByStatus, getDrawnStatus, getStatusColorClass, getStatusLabel, useColorBy } from '../../helpers';
 
 export interface StatusLegendProps {
   /** Issues to summarize. Each contributes its rollup status to the counts. Renders nothing when empty. */
@@ -12,7 +12,8 @@ export interface StatusLegendProps {
  * the plotted issues. Renders `null` when there are no issues to summarize.
  */
 export const StatusLegend: React.FC<StatusLegendProps> = ({ issues }) => {
-  const counts = countIssuesByStatus(issues.map((issue) => issue.rollupStatuses.rollup.status));
+  const colorBy = useColorBy();
+  const counts = countIssuesByStatus(issues.map((issue) => getDrawnStatus(issue.rollupStatuses.rollup, colorBy)));
 
   if (counts.length === 0) {
     return null;
@@ -26,7 +27,7 @@ export const StatusLegend: React.FC<StatusLegendProps> = ({ issues }) => {
             className={`${getStatusColorClass(status)} w-3 h-3 shrink-0 rounded-full inline-block`}
             aria-hidden="true"
           />
-          <span className="color-text-notstarted">{getStatusLabel(status)}</span>
+          <span className="color-text-notstarted">{getStatusLabel(status, colorBy)}</span>
           <span className="font-semibold tabular-nums">{count}</span>
         </li>
       ))}

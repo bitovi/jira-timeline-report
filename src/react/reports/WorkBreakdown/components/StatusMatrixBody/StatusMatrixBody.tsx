@@ -1,6 +1,8 @@
 import React from 'react';
 import type { Card, CellState, IssueClickHandler, WorkType } from '../../types';
 import { getStatusLabel } from '../../helpers';
+import { useColorBy } from '../../../shared/timeline/helpers/ColorByContext';
+import type { ColorBy } from '../../../shared/timeline/helpers/status';
 import { StatusSwatch } from '../StatusSwatch';
 import type { SwatchSize } from '../StatusSwatch';
 import { WorkTypeHeader } from '../WorkTypeHeader';
@@ -16,10 +18,10 @@ export interface StatusMatrixBodyProps {
   onIssueClick?: IssueClickHandler;
 }
 
-const cellTooltip = (type: WorkType, cell: CellState): string => {
+const cellTooltip = (type: WorkType, cell: CellState, colorBy: ColorBy): string => {
   if (cell === 'na') return `${type}: no ${type} work`;
   if (cell === 'nodate') return `${type}: work exists, no dates`;
-  return `${type}: ${getStatusLabel(cell)}`;
+  return `${type}: ${getStatusLabel(cell, colorBy)}`;
 };
 
 /** Row padding/line-height per size tier — mirrors the tight/normal/big density variants. */
@@ -45,6 +47,7 @@ export const StatusMatrixBody: React.FC<StatusMatrixBodyProps> = ({
   fontSize = '',
   onIssueClick,
 }) => {
+  const colorBy = useColorBy();
   const gridTemplateColumns = `minmax(0, 1fr) repeat(${card.headerColumns.length}, auto)`;
 
   return (
@@ -68,7 +71,7 @@ export const StatusMatrixBody: React.FC<StatusMatrixBodyProps> = ({
               key={card.headerColumns[i].type}
               className={`flex items-center justify-center ${SWATCH_CELL_CLASS[size]}`}
             >
-              <StatusSwatch state={cell} size={size} title={cellTooltip(card.headerColumns[i].type, cell)} />
+              <StatusSwatch state={cell} size={size} title={cellTooltip(card.headerColumns[i].type, cell, colorBy)} />
             </div>
           ))}
         </React.Fragment>

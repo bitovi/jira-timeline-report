@@ -7,6 +7,8 @@ import { WorkBreakdownCard } from './components/WorkBreakdownCard';
 import { PlanningCard } from './components/PlanningCard';
 import { IssuePopup } from './components/IssuePopup';
 import type { FilterRow } from '../../../jira/rollup/filter-rows/filter-rows';
+import { ColorByProvider } from '../shared/timeline/helpers/ColorByContext';
+import { toColorBy } from '../shared/timeline/helpers/status';
 
 /** Stable empty observable used when an optional observable prop isn't supplied. */
 const emptyIssuesObs: CanObservable<IssueOrRelease[]> = {
@@ -17,6 +19,16 @@ const emptyIssuesObs: CanObservable<IssueOrRelease[]> = {
   on: () => undefined,
   off: () => undefined,
 } as unknown as CanObservable<IssueOrRelease[]>;
+
+/** Stable observable used when `colorByObs` isn't supplied (color by dates). */
+const colorByDatesObs = {
+  value: 'dates',
+  getData: () => 'dates',
+  get: () => 'dates',
+  set: () => undefined,
+  on: () => undefined,
+  off: () => undefined,
+} as unknown as CanObservable<string>;
 
 /** Stable empty observable used when `filterRowsObs` isn't supplied. */
 const emptyFilterRowsObs: CanObservable<FilterRow[]> = {
@@ -59,6 +71,8 @@ export interface WorkBreakdownProps {
    *  `visibleIssuesOrReleasesObs` is supplied: that list already applies the child level's
    *  resolved filter, and reapplying the raw legacy rows would override the Filters panel. */
   cardsChildFilterRowsObs?: CanObservable<FilterRow[]>;
+  /** `'jira'` colors cards by each item's own Jira status; anything else by dates. Optional. */
+  colorByObs?: CanObservable<string>;
   /** Click handler for cards/rows — wired to the issue tooltip when mounted in the app. */
   onIssueClick?: IssueClickHandler;
 }
@@ -80,6 +94,7 @@ export const WorkBreakdown: React.FC<WorkBreakdownProps> = (props) => {
   const allIssues = useCanObservable(props.visibleIssuesOrReleasesObs ?? props.allIssuesOrReleasesObs);
   const planningIssues = useCanObservable(props.planningIssuesObs ?? emptyIssuesObs);
   const cardsMode = useCanObservable(props.cardsModeObs);
+  const colorBy = toColorBy(useCanObservable(props.colorByObs ?? colorByDatesObs));
   const filterRows = useCanObservable(props.filterRowsObs ?? emptyFilterRowsObs);
   const legacyChildFilterRows = useCanObservable(props.cardsChildFilterRowsObs ?? emptyFilterRowsObs);
   const childFilterRows = props.visibleIssuesOrReleasesObs ? [] : legacyChildFilterRows;
@@ -99,33 +114,36 @@ export const WorkBreakdown: React.FC<WorkBreakdownProps> = (props) => {
     planningIssues ?? [],
     filterRows ?? [],
     childFilterRows ?? [],
+    colorBy,
   );
 
   return (
-    <div className="flex flex-wrap items-start gap-3">
-      {board.cards.length === 0 && board.planning.length === 0 ? (
-        <div className="rounded border border-neutral-40 overflow-hidden bg-white">
-          <div className="color-text-and-bg-unknown rounded-t px-2.5 py-1.5 font-semibold">
-            {filterRows.length > 0 ? 'Nothing matches the current filters.' : 'Unable to find any issues.'}
+    <ColorByProvider colorBy={colorBy}>
+      <div className="flex flex-wrap items-start gap-3">
+        {board.cards.length === 0 && board.planning.length === 0 ? (
+          <div className="rounded border border-neutral-40 overflow-hidden bg-white">
+            <div className="color-text-and-bg-unknown rounded-t px-2.5 py-1.5 font-semibold">
+              {filterRows.length > 0 ? 'Nothing matches the current filters.' : 'Unable to find any issues.'}
+            </div>
           </div>
-        </div>
-      ) : (
-        board.cards.map((card) => (
-          <WorkBreakdownCard
-            key={card.key}
-            card={card}
-            mode={board.mode}
-            density={board.density}
-            onIssueClick={handleIssueClick}
-          />
-        ))
-      )}
-      <PlanningCard
-        planning={board.planning}
-        fontSize={fontSizeClass(board.density, board.planning.length)}
-        onIssueClick={handleIssueClick}
-      />
-      {popup && <IssuePopup issue={popup.issue} anchorEl={popup.anchorEl} onClose={() => setPopup(null)} />}
-    </div>
+        ) : (
+          board.cards.map((card) => (
+            <WorkBreakdownCard
+              key={card.key}
+              card={card}
+              mode={board.mode}
+              density={board.density}
+              onIssueClick={handleIssueClick}
+            />
+          ))
+        )}
+        <PlanningCard
+          planning={board.planning}
+          fontSize={fontSizeClass(board.density, board.planning.length)}
+          onIssueClick={handleIssueClick}
+        />
+        {popup && <IssuePopup issue={popup.issue} anchorEl={popup.anchorEl} onClose={() => setPopup(null)} />}
+      </div>
+    </ColorByProvider>
   );
 };

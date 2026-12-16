@@ -25,6 +25,13 @@ describe('getStatusLabel', () => {
   test('unknown status falls back to the raw value', () => {
     expect(getStatusLabel('custom')).toBe('custom');
   });
+
+  test('names the base colors by Jira status category in Jira mode', () => {
+    expect(getStatusLabel('complete', 'jira')).toBe('Done');
+    expect(getStatusLabel('ontrack', 'jira')).toBe('In Progress');
+    expect(getStatusLabel('notstarted', 'jira')).toBe('To Do');
+    expect(getStatusLabel('behind', 'jira')).toBe('Behind');
+  });
 });
 
 describe('STATUS_LEGEND_ORDER', () => {

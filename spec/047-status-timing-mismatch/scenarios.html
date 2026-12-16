@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>047: Status vs. timing mismatch: scenarios</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        max-width: 1100px;
+        margin: 24px auto;
+        padding: 0 16px;
+        line-height: 1.4;
+      }
+      .mock {
+        --c: #22a06b;
+        --o: #388bff;
+        --n: #8590a2;
+        --a: #2898bd;
+        --b: #e2483d;
+      }
+      .sub {
+        color: GrayText;
+        margin-top: 0;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 12px;
+        margin: 12px 0 20px;
+      }
+      .card {
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        padding: 10px 12px;
+        background: Canvas;
+      }
+      .card h3 {
+        margin: 0 0 6px;
+      }
+      .card p {
+        margin: 4px 0;
+      }
+      .rec {
+        outline: 2px solid var(--o);
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 8px;
+        border: 1px solid currentColor;
+        margin-left: 6px;
+        vertical-align: middle;
+        font-weight: 400;
+      }
+      section.sc {
+        margin: 26px 0;
+        padding-top: 4px;
+        border-top: 1px solid #ccc;
+      }
+      .panel {
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        padding: 8px 10px;
+        margin: 10px 0;
+        background: Canvas;
+      }
+      .ph {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 6px;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      .verdict {
+        font-weight: 400;
+      }
+      .r {
+        display: grid;
+        grid-template-columns: 220px 1fr 220px;
+        gap: 8px;
+        align-items: center;
+        margin: 3px 0;
+      }
+      .l {
+        font-size: 12px;
+        overflow: hidden;
+      }
+      .l .t {
+        display: block;
+        color: GrayText;
+        font-size: 11px;
+      }
+      .k {
+        position: relative;
+        height: 22px;
+        border-radius: 3px;
+        background: rgba(127, 127, 127, 0.12);
+      }
+      .k::after {
+        content: '';
+        position: absolute;
+        left: 35.5%;
+        top: -2px;
+        bottom: -2px;
+        border-left: 2px dashed currentColor;
+        opacity: 0.55;
+      }
+      .k.tall {
+        height: 30px;
+      }
+      .bar {
+        position: absolute;
+        top: 5px;
+        height: 12px;
+        border-radius: 3px;
+      }
+      .lane {
+        height: 6px;
+      }
+      .s {
+        background-image: repeating-linear-gradient(135deg, var(--x) 0 6px, var(--y) 6px 12px);
+      }
+      .lane.s {
+        background-image: repeating-linear-gradient(135deg, var(--x) 0 3px, var(--y) 3px 6px);
+      }
+      .v {
+        font-size: 12px;
+      }
+      .v .why {
+        display: block;
+        color: GrayText;
+        font-size: 11px;
+      }
+      .ax {
+        position: relative;
+        height: 14px;
+        font-size: 10px;
+        color: GrayText;
+      }
+      .ax span {
+        position: absolute;
+        top: 0;
+      }
+      .warn {
+        color: var(--b);
+        font-weight: 600;
+      }
+      .ok {
+        color: var(--c);
+        font-weight: 600;
+      }
+      .sw {
+        display: inline-block;
+        width: 34px;
+        height: 12px;
+        border-radius: 3px;
+        vertical-align: middle;
+        margin-right: 6px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        font-size: 12px;
+      }
+      table.m {
+        border-collapse: collapse;
+        font-size: 13px;
+        margin: 8px 0;
+      }
+      table.m th,
+      table.m td {
+        border: 1px solid #ccc;
+        padding: 5px 9px;
+        text-align: left;
+        vertical-align: top;
+      }
+      table.m td.st {
+        font-weight: 600;
+      }
+      .wrap {
+        overflow-x: auto;
+      }
+      ol.sit li {
+        margin: 4px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="mock">
+      <h1>Status vs. timing mismatch: scenarios</h1>
+      <p class="sub">
+        Mock Gantt rows for <a href="./spec.md">spec 047</a>. Today is Dec 15 (dashed line). Range: Oct 1 – Apr 30.
+      </p>
+
+      <nav aria-label="Contents">
+        <a href="#rules">Rules</a> · <a href="#legend">Legend</a> · <a href="#s1">1</a> · <a href="#s2">2</a> ·
+        <a href="#s3">3</a> · <a href="#s4">4</a> · <a href="#s5">5</a> · <a href="#s6">6</a> · <a href="#s7">7</a> ·
+        <a href="#s8">8 Lanes</a> · <a href="#q2">9</a> · <a href="#q3">10</a> · <a href="#q4">11</a> ·
+        <a href="#q5">Open Q5</a>
+      </nav>
+
+      <section id="rules">
+        <h2>Rules</h2>
+        <p>A bar is striped in exactly three situations:</p>
+        <ol class="sit">
+          <li>
+            <b>Dates are over, but the work isn't finished.</b> Something in it is In Progress or To Do, and its due
+            date has passed.
+          </li>
+          <li>
+            <b>Dates are over, and the work never started.</b> It and everything under it is To Do, and its due date has
+            passed.
+          </li>
+          <li>
+            <b>Dates haven't started, but the work has.</b> Something in it is In Progress or Done, and its start date
+            is still in the future.
+          </li>
+        </ol>
+        <p>
+          <b>Work state</b> comes from Jira and includes everything under the item. <b>Done</b> means everything is
+          Done; <b>Not started</b> means everything is To Do; anything else is <b>In progress</b>.
+          <b>Date state</b> comes only from the item's own dates. Blocked and Warning bars always stay solid.
+        </p>
+        <p>
+          <b>Work state</b> = the item's own Jira status combined with its children's work states (grandchildren count
+          through their parents):
+        </p>
+        <div class="wrap">
+          <table class="m">
+            <thead>
+              <tr>
+                <th>Own status ↓ / Children →</th>
+                <th>No children</th>
+                <th>All Not started</th>
+                <th>Mixed, or any In progress</th>
+                <th>All Done</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>To Do</td>
+                <td>Not started</td>
+                <td>Not started</td>
+                <td>In progress</td>
+                <td>In progress (11)</td>
+              </tr>
+              <tr>
+                <td>In Progress</td>
+                <td>In progress</td>
+                <td>In progress</td>
+                <td>In progress</td>
+                <td>In progress</td>
+              </tr>
+              <tr>
+                <td>Done</td>
+                <td>Done</td>
+                <td>In progress (open Q5)</td>
+                <td>In progress</td>
+                <td>Done</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Then work state and the item's own date state decide the stripe:</p>
+        <div class="wrap">
+          <table class="m">
+            <thead>
+              <tr>
+                <th>Work state ↓ / Date state →</th>
+                <th>Past</th>
+                <th>Current</th>
+                <th>Future</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Done</td>
+                <td>solid</td>
+                <td>solid</td>
+                <td>solid</td>
+              </tr>
+              <tr>
+                <td>Not started</td>
+                <td class="st">striped (2)</td>
+                <td>solid</td>
+                <td>solid</td>
+              </tr>
+              <tr>
+                <td>In progress</td>
+                <td class="st">striped (1)</td>
+                <td>solid</td>
+                <td class="st">striped (3)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <h2 id="legend">Legend</h2>
+      <div class="legend">
+        <span><i class="sw" style="background: var(--c)"></i>Complete (green)</span>
+        <span><i class="sw" style="background: var(--o)"></i>On Track (blue)</span>
+        <span><i class="sw" style="background: var(--n)"></i>Not Started (gray)</span>
+        <span><i class="sw" style="background: var(--a)"></i>Ahead (teal)</span>
+        <span><i class="sw" style="background: var(--b)"></i>Blocked (red)</span>
+        <span
+          ><i class="sw s" style="--x: var(--c); --y: var(--o)"></i>Striped: bar color (dates) + work color (blue = In
+          progress, gray = Not started)</span
+        >
+      </div>
+
+      <!-- S1 -->
+      <section class="sc" id="s1">
+        <h2>1. Epic past due, stories in a mix of statuses</h2>
+        <div class="panel">
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic E</b><span class="t">In Progress · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 28.4%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped (1)<span class="why">In progress · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S1<span class="t">Done · Oct 1–Nov 10</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 19%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S2<span class="t">In Progress · Oct 15–Nov 20</span></div>
+            <div class="k"><i class="bar s" style="left: 6.6%; width: 17.1%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped (1)<span class="why">In progress · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S3<span class="t">To Do · Nov 1–Nov 30</span></div>
+            <div class="k"><i class="bar s" style="left: 14.7%; width: 13.7%; --x: var(--c); --y: var(--n)"></i></div>
+            <div class="v">striped (2)<span class="why">Not started · Past</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- S2 -->
+      <section class="sc" id="s2">
+        <h2>2. A story started early, but the epic is To Do (epic "Search revamp")</h2>
+        <div class="panel">
+          <div class="r">
+            <div class="l"><b>Epic "Search revamp"</b><span class="t">To Do · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar s" style="left: 58.3%; width: 41.7%; --x: var(--n); --y: var(--o)"></i></div>
+            <div class="v">striped (3)<span class="why">In progress (S1 started) · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S1<span class="t">In Progress · Feb 1–Mar 15</span></div>
+            <div class="k"><i class="bar s" style="left: 58.3%; width: 19.9%; --x: var(--n); --y: var(--o)"></i></div>
+            <div class="v">striped (3)<span class="why">In progress · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S2<span class="t">To Do · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--n)"></i></div>
+            <div class="v">solid<span class="why">Not started · Future</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- S3 -->
+      <section class="sc" id="s3">
+        <h2>3. Epic marked In Progress early</h2>
+        <div class="panel">
+          <div class="r">
+            <div class="l"><b>Epic E</b><span class="t">In Progress · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar s" style="left: 58.3%; width: 41.7%; --x: var(--n); --y: var(--o)"></i></div>
+            <div class="v">striped (3)<span class="why">In progress (the epic itself) · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S1<span class="t">To Do · Feb 1–Mar 15</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 19.9%; background: var(--n)"></i></div>
+            <div class="v">solid<span class="why">Not started · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S2<span class="t">To Do · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--n)"></i></div>
+            <div class="v">solid<span class="why">Not started · Future</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- S4 -->
+      <section class="sc" id="s4">
+        <h2>4. One stale story under an epic in mid-flight (epic "Checkout redesign")</h2>
+        <p>
+          The epic's dates span today, so having some work done and some open is normal. Only the stale story is
+          striped.
+        </p>
+        <div class="panel">
+          <div class="r">
+            <div class="l"><b>Epic "Checkout redesign"</b><span class="t">In Progress · Oct 1–Mar 1</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 71.6%; background: var(--o)"></i></div>
+            <div class="v">solid<span class="why">In progress · Current</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Payment form"<span class="t">In Progress · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 28.4%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped (1)<span class="why">In progress · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Promo codes"<span class="t">In Progress · Dec 1–Mar 1</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 42.7%; background: var(--o)"></i></div>
+            <div class="v">solid<span class="why">In progress · Current</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- S5 -->
+      <section class="sc" id="s5">
+        <h2>5. An epic marked Done, with a story under it still open</h2>
+        <div class="panel">
+          <div class="r">
+            <div class="l"><b>Initiative "Q4 Auth"</b><span class="t">In Progress · Oct 1–Jan 31</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 57.8%; background: var(--o)"></i></div>
+            <div class="v">solid<span class="why">In progress · Current</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Epic "Mobile login"<span class="t">Done · Oct 1–Nov 15</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 21.3%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped (1)<span class="why">In progress (story still open) · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Forgot-password link"<span class="t">In Progress · Oct 1–Nov 15</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 21.3%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped (1)<span class="why">In progress · Past</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- S6 -->
+      <section class="sc" id="s6">
+        <h2>6. Blocked epic that's also past due</h2>
+        <div class="panel">
+          <div class="r">
+            <div class="l"><b>Epic E</b><span class="t">In Progress + blocked · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--b)"></i></div>
+            <div class="v">solid red<span class="why">Blocked wins; tooltip mentions the mismatch</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- S7 -->
+      <section class="sc" id="s7">
+        <h2>7. Close colors: Ahead and started early</h2>
+        <div class="panel">
+          <div class="r">
+            <div class="l">Story "API cleanup"<span class="t">In Progress · Jan 5–Feb 15 · Ahead</span></div>
+            <div class="k"><i class="bar s" style="left: 45.5%; width: 19.4%; --x: var(--a); --y: var(--o)"></i></div>
+            <div class="v">
+              <span class="warn">striped (3), teal and blue</span
+              ><span class="why">Hard to tell apart; rare, accepted</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- S8 -->
+      <section class="sc" id="s8">
+        <h2>8. Show work breakdown on: lanes</h2>
+        <p>Each lane uses the same rules: its own stories for the work state, its own dates for the date state.</p>
+        <h3>8a. Dev finished, QA ongoing (epic "Reporting", In Progress)</h3>
+        <div class="panel">
+          <div class="r">
+            <div class="l"><b>Dev lane</b><span class="t">Oct 1–Nov 30 · all stories Done</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>QA lane</b><span class="t">Dec 1–Mar 1 · a story In Progress</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 42.7%; background: var(--o)"></i></div>
+            <div class="v">solid<span class="why">In progress · Current</span></div>
+          </div>
+        </div>
+        <h3>8b. Dev lane past, with one dev story still In Progress</h3>
+        <div class="panel">
+          <div class="r">
+            <div class="l"><b>Dev lane</b><span class="t">Oct 1–Nov 30 · one story In Progress</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 28.4%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped (1)<span class="why">In progress · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>QA lane</b><span class="t">Dec 1–Mar 1 · a story In Progress</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 42.7%; background: var(--o)"></i></div>
+            <div class="v">solid<span class="why">In progress · Current</span></div>
+          </div>
+        </div>
+        <h3>8c. Epic left In Progress after every story is Done</h3>
+        <p>
+          Decided: lanes look only at their own stories (less code). The normal view stripes the epic; in breakdown mode
+          its lanes are solid, and the tooltip still explains the mismatch.
+        </p>
+        <div class="panel">
+          <div class="ph"><span>Normal view</span></div>
+          <div class="r">
+            <div class="l"><b>Epic "Reporting"</b><span class="t">In Progress · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 28.4%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped (1)<span class="why">In progress (the epic itself) · Past</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span>Breakdown mode</span></div>
+          <div class="r">
+            <div class="l"><b>Dev lane</b><span class="t">Oct 1–Nov 10 · all stories Done</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 19%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>QA lane</b><span class="t">Nov 10–Nov 30 · all stories Done</span></div>
+            <div class="k"><i class="bar" style="left: 19%; width: 9.4%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Past</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Q2 -->
+      <section class="sc" id="q2">
+        <h2>9. A Done epic with a story still open, while the epic's dates span today (decided)</h2>
+        <p>
+          A Done item only counts as <b>Complete</b> when everything under it is Done. Otherwise its color comes from
+          its dates like any other item, so this epic is solid <b>blue</b> (On Track) now and becomes striped on Feb 1.
+          (Today's code shows it solid green.)
+        </p>
+        <div class="panel">
+          <div class="ph"><span>Decided</span><span class="verdict">Solid blue while its dates span today</span></div>
+          <div class="r">
+            <div class="l"><b>Epic "Mobile login"</b><span class="t">Done · Nov 1–Jan 31</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 43.1%; background: var(--o)"></i></div>
+            <div class="v">solid blue<span class="why">In progress (story open) · Current</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Biometric login"<span class="t">Done · Nov 1–Dec 10</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 18.5%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Forgot-password link"<span class="t">In Progress · Nov 1–Jan 15</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 35.5%; background: var(--o)"></i></div>
+            <div class="v">solid<span class="why">In progress · Current</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Q3 -->
+      <section class="sc" id="q3">
+        <h2>10. A To Do epic not due to start yet, with a story already Done (decided)</h2>
+        <p>
+          Epic "Search revamp" is <b>To Do</b>, Feb 1 – Apr 30. Story "Spike: index options" was finished early and is
+          <b>Done</b>. Nothing is In Progress.
+        </p>
+        <div class="panel">
+          <div class="ph">
+            <span>Decided: striped. A Done story counts as "work has started"</span
+            ><span class="verdict">Same idea as scenario 2</span>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Search revamp"</b><span class="t">To Do · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar s" style="left: 58.3%; width: 41.7%; --x: var(--n); --y: var(--o)"></i></div>
+            <div class="v">striped (3)<span class="why">In progress (a story is Done) · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Spike: index options"<span class="t">Done · Feb 1–Feb 15</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 6.6%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Ranking"<span class="t">To Do · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--n)"></i></div>
+            <div class="v">solid<span class="why">Not started · Future</span></div>
+          </div>
+        </div>
+      </section>
+      <!-- Odd 4 -->
+      <section class="sc" id="q4">
+        <h2>11. A To Do epic whose stories are all Done (decided)</h2>
+        <p>
+          The team finished every story but never moved the epic out of To Do. Decided: it counts as <b>In progress</b>.
+          Each panel shows the epic's dates in a different place.
+        </p>
+        <div class="panel">
+          <div class="ph"><span>Dates in the past</span><span class="verdict">Striped</span></div>
+          <div class="r">
+            <div class="l"><b>Epic "Dark mode"</b><span class="t">To Do · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 28.4%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped (1)<span class="why">In progress · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Theme tokens"<span class="t">Done · Oct 1–Oct 31</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 14.7%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Settings toggle"<span class="t">Done · Nov 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 13.7%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Past</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span>Dates span today</span><span class="verdict">Solid blue</span></div>
+          <div class="r">
+            <div class="l"><b>Epic "Dark mode"</b><span class="t">To Do · Nov 1–Jan 31</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 43.1%; background: var(--o)"></i></div>
+            <div class="v">solid blue<span class="why">In progress · Current</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Theme tokens"<span class="t">Done · Nov 1–Dec 10</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 18.5%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Settings toggle"<span class="t">Done · Dec 1–Jan 31</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 28.9%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Current</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span>Dates in the future</span><span class="verdict">Striped</span></div>
+          <div class="r">
+            <div class="l"><b>Epic "Dark mode"</b><span class="t">To Do · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar s" style="left: 58.3%; width: 41.7%; --x: var(--n); --y: var(--o)"></i></div>
+            <div class="v">striped (3)<span class="why">In progress · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Theme tokens"<span class="t">Done · Feb 1–Mar 1</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 13.3%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Settings toggle"<span class="t">Done · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--c)"></i></div>
+            <div class="v">solid<span class="why">Done · Future</span></div>
+          </div>
+        </div>
+        <p>
+          <b>Why:</b> an <i>In Progress</i> epic whose stories are all Done is striped once its dates are over (8c).
+          Treating a <i>To Do</i> epic in the same situation as Done would flag it less, which seems backward.
+        </p>
+      </section>
+
+      <!-- Odd 5 -->
+      <section class="sc" id="q5">
+        <h2>Open question 5: A Done epic whose stories are all To Do</h2>
+        <p>
+          Someone closed the epic, but its stories were never started or cancelled. Mapping:
+          <b>In progress</b> (proposed). The alternative treats it as <b>Not started</b>, since nothing was begun.
+        </p>
+        <div class="panel">
+          <div class="ph">
+            <span>Dates in the past</span
+            ><span class="verdict">Proposed: green and blue. Alternative: green and gray</span>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Legacy cleanup"</b><span class="t">Done · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 28.4%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped (1)<span class="why">In progress · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">
+              <i>Epic "Legacy cleanup"</i><span class="t">alternative mapping</span
+              ><span class="t">treated as Not started</span>
+            </div>
+            <div class="k"><i class="bar s" style="left: 0; width: 28.4%; --x: var(--c); --y: var(--n)"></i></div>
+            <div class="v">striped (2)<span class="why">Not started · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Remove v1 API"<span class="t">To Do · Oct 1–Oct 31</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 14.7%; --x: var(--c); --y: var(--n)"></i></div>
+            <div class="v">striped (2)<span class="why">Not started · Past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Drop old tables"<span class="t">To Do · Nov 1–Nov 30</span></div>
+            <div class="k"><i class="bar s" style="left: 14.7%; width: 13.7%; --x: var(--c); --y: var(--n)"></i></div>
+            <div class="v">striped (2)<span class="why">Not started · Past</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span>Dates span today</span><span class="verdict">Same in both: solid</span></div>
+          <div class="r">
+            <div class="l"><b>Epic "Legacy cleanup"</b><span class="t">Done · Dec 1–Jan 31</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 28.9%; background: var(--o)"></i></div>
+            <div class="v">solid blue<span class="why">In progress · Current</span></div>
+          </div>
+          <div class="r">
+            <div class="l">
+              <i>Epic "Legacy cleanup"</i><span class="t">alternative mapping</span
+              ><span class="t">treated as Not started</span>
+            </div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 28.9%; background: var(--o)"></i></div>
+            <div class="v">solid blue<span class="why">Not started · Current</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Remove v1 API"<span class="t">To Do · Dec 1–Jan 15</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 21.3%; background: var(--o)"></i></div>
+            <div class="v">solid<span class="why">Not started · Current</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Drop old tables"<span class="t">To Do · Jan 1–Jan 31</span></div>
+            <div class="k"><i class="bar" style="left: 43.6%; width: 14.2%; background: var(--n)"></i></div>
+            <div class="v">solid<span class="why">Not started · Future</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span>Dates in the future</span><span class="verdict">Proposed: striped. Alternative: solid gray</span>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Legacy cleanup"</b><span class="t">Done · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar s" style="left: 58.3%; width: 41.7%; --x: var(--n); --y: var(--o)"></i></div>
+            <div class="v">striped (3)<span class="why">In progress · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">
+              <i>Epic "Legacy cleanup"</i><span class="t">alternative mapping</span
+              ><span class="t">treated as Not started</span>
+            </div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 41.7%; background: var(--n)"></i></div>
+            <div class="v">solid gray<span class="why">Not started · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Remove v1 API"<span class="t">To Do · Feb 1–Mar 1</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 13.3%; background: var(--n)"></i></div>
+            <div class="v">solid<span class="why">Not started · Future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Drop old tables"<span class="t">To Do · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--n)"></i></div>
+            <div class="v">solid<span class="why">Not started · Future</span></div>
+          </div>
+        </div>
+        <p>
+          <b>Why the proposal:</b> it matches scenario 5 (a Done epic with open work is flagged once its dates are
+          over), and it still flags an epic marked Done before it was even planned to start. The tooltip states the
+          cause: "This epic is marked Done, but its 2 stories are To Do."
+        </p>
+      </section>
+    </div>
+  </body>
+</html>

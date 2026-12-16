@@ -131,4 +131,23 @@ describe('buildIssuePopupViewModel', () => {
 
     expect(dev?.wasLabel).toBe('was Jun 19');
   });
+
+  test('draws jiraColor with Jira labels in Jira status mode', () => {
+    const issue: IssueOrRelease = {
+      key: 'OUT-1',
+      summary: 'Past but open',
+      rollupStatuses: {
+        rollup: { status: 'complete', jiraColor: 'ontrack', start: d('2025-01-01'), due: d('2025-01-09') },
+        dev: { status: 'complete', jiraColor: 'notstarted', issueKeys: ['D-1'], due: d('2025-01-09') },
+      },
+    };
+
+    const vm = buildIssuePopupViewModel(issue, 'jira');
+
+    expect(vm.colorClass).toBe('color-text-and-bg-ontrack');
+    expect(vm.statusLabel).toBe('In Progress');
+    const dev = vm.workTypeRows.find((row) => row.type === 'dev');
+    expect(dev?.statusLabel).toBe('To Do');
+    expect(buildIssuePopupViewModel(issue).statusLabel).toBe('Complete');
+  });
 });
