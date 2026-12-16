@@ -48,6 +48,7 @@ export const propsFor = (vm: any, config: any) => ({
   dateRangeEndObs: value.from(config, 'effectiveDueDateEnd'),
   primaryIssueTypeObs: value.bind(config, 'primaryIssueType'),
   breakdownObs: value.bind(config, 'primaryReportBreakdown'),
+  colorByObs: value.bind(config, 'colorBy'),
   showPercentCompleteObs: value.bind(config, 'showPercentComplete'),
   // Table report persisted view state — spec/012-table-and-grouper Phase 5.
   tableColumnsObs: value.bind(config, 'tableColumns'),

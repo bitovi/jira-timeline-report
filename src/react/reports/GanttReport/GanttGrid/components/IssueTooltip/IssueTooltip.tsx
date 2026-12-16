@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import Popup, { type TriggerProps } from '@atlaskit/popup';
-import type { IssueOrRelease, RollupStatus } from '../../types';
+import type { ChildMismatch, IssueOrRelease, RollupStatus } from '../../types';
+import { describeChildMismatch } from '../../helpers/childMismatch';
+import { getDrawnStatus, useColorBy } from '../../../../shared/timeline/helpers';
 
 const WORK_PARTS = ['rollup', 'dev', 'qa', 'uat'] as const;
 
@@ -25,41 +27,76 @@ function buildExploreUrl(issue: IssueOrRelease): string {
   return url.href;
 }
 
-const WorkPartSection: React.FC<{ part: (typeof WORK_PARTS)[number]; data: RollupStatus }> = ({ part, data }) => (
-  <div className="p-2">
-    <div className="flex items-center gap-1">
-      <span className={`color-text-and-bg-${data.status} px-1`}>{part.toUpperCase()}</span>
-      {data.status !== 'unknown' && (
-        <span>
-          {prettyDate(data.start)} - {prettyDate(data.due)}
-        </span>
+const MAX_LISTED = 10;
+
+const ChildMismatchMessage: React.FC<{ issueType?: string; mismatch: ChildMismatch }> = ({ issueType, mismatch }) => {
+  const { message, showList } = describeChildMismatch(issueType, mismatch);
+  const listed = mismatch.issues.slice(0, MAX_LISTED);
+  const more = mismatch.issues.length - listed.length;
+  return (
+    <div className="p-2" data-testid="child-mismatch">
+      <p>{message}</p>
+      {showList && (
+        <ul className="list-disc pl-5">
+          {listed.map((child) => (
+            <li key={child.key}>
+              {child.url ? (
+                <a href={child.url} target="_blank" rel="noreferrer" className="link">
+                  {child.key}
+                </a>
+              ) : (
+                child.key
+              )}{' '}
+              {child.summary}
+            </li>
+          ))}
+          {more > 0 && <li>+{more} more</li>}
+        </ul>
       )}
     </div>
-    {data.statusData?.warning && <div className="color-bg-warning">{data.statusData.message}</div>}
-    {data.status !== 'unknown' && (
-      <>
-        <p>
-          Start:{' '}
-          {data.startFrom?.reference?.url ? (
-            <a href={data.startFrom.reference.url} target="_blank" rel="noreferrer" className="link">
-              {data.startFrom.reference.summary}
-            </a>
-          ) : null}{' '}
-          {data.startFrom?.message}
-        </p>
-        <p>
-          End:{' '}
-          {data.dueTo?.reference?.url ? (
-            <a href={data.dueTo.reference.url} target="_blank" rel="noreferrer" className="link">
-              {data.dueTo.reference.summary}
-            </a>
-          ) : null}{' '}
-          {data.dueTo?.message}
-        </p>
-      </>
-    )}
-  </div>
-);
+  );
+};
+
+const WorkPartSection: React.FC<{ part: (typeof WORK_PARTS)[number]; data: RollupStatus }> = ({ part, data }) => {
+  const colorBy = useColorBy();
+  return (
+    <div className="p-2">
+      <div className="flex items-center gap-1">
+        <span className={`color-text-and-bg-${getDrawnStatus(data, colorBy)} px-1`}>{part.toUpperCase()}</span>
+        {data.status !== 'unknown' && (
+          <span>
+            {prettyDate(data.start)} - {prettyDate(data.due)}
+          </span>
+        )}
+      </div>
+      {part !== 'rollup' && data.statusFrom?.warning && (
+        <div className="color-bg-warning">{data.statusFrom.message}</div>
+      )}
+      {data.status !== 'unknown' && (
+        <>
+          <p>
+            Start:{' '}
+            {data.startFrom?.reference?.url ? (
+              <a href={data.startFrom.reference.url} target="_blank" rel="noreferrer" className="link">
+                {data.startFrom.reference.summary}
+              </a>
+            ) : null}{' '}
+            {data.startFrom?.message}
+          </p>
+          <p>
+            End:{' '}
+            {data.dueTo?.reference?.url ? (
+              <a href={data.dueTo.reference.url} target="_blank" rel="noreferrer" className="link">
+                {data.dueTo.reference.summary}
+              </a>
+            ) : null}{' '}
+            {data.dueTo?.message}
+          </p>
+        </>
+      )}
+    </div>
+  );
+};
 
 export interface IssueTooltipProps {
   issue: IssueOrRelease;
@@ -74,6 +111,9 @@ export interface IssueTooltipProps {
  */
 export const IssueTooltip: React.FC<IssueTooltipProps> = ({ issue, children }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const colorBy = useColorBy();
+  const rollup = issue.rollupStatuses.rollup;
+  const mismatch = colorBy === 'jira' ? rollup?.childMismatch : undefined;
 
   return (
     <Popup
@@ -98,8 +138,10 @@ export const IssueTooltip: React.FC<IssueTooltipProps> = ({ issue, children }) =
           <a className="link px-2" href={buildExploreUrl(issue)}>
             Show Children
           </a>
-          {issue.rollupStatuses.rollup?.statusData?.warning && (
-            <div className="color-bg-warning">{issue.rollupStatuses.rollup.statusData.message}</div>
+          {mismatch && <ChildMismatchMessage issueType={issue.type} mismatch={mismatch} />}
+          {/* With a mismatch shown, the status warning would only repeat it in Dates-mode terms. */}
+          {!mismatch && rollup?.statusFrom?.warning && (
+            <div className="color-bg-warning">{rollup.statusFrom.message}</div>
           )}
           {WORK_PARTS.map((part) => {
             const data = issue.rollupStatuses[part];

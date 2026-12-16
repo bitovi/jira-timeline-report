@@ -21,7 +21,19 @@ export interface RollupStatus {
   /** Why `start`/`due` ended up where they did — shown in `IssueTooltip`. */
   startFrom?: DateReason;
   dueTo?: DateReason;
-  statusData?: { warning?: boolean; message?: string };
+  statusFrom?: { warning?: boolean; message?: string };
+  /** The color drawn in "Color by: Jira status" mode. */
+  jiraColor?: string;
+  /** Set when the item's own Jira status disagrees with its children's. */
+  childMismatch?: ChildMismatch;
+}
+
+export type WorkStateName = 'done' | 'inprogress' | 'todo';
+
+export interface ChildMismatch {
+  own: WorkStateName;
+  children: WorkStateName;
+  issues: Array<{ key: string; summary: string; type: string; url?: string; state: WorkStateName | null }>;
 }
 
 /** Timing fields read by the % complete modal's "self" calculation breakdown. */
@@ -126,6 +138,8 @@ export interface DatesTooltipData {
   startPill?: string;
   durationPill?: string;
   endPill?: string;
+  /** Jira status mode: why the bar's own status disagrees with its children's. */
+  note?: { message: string; items: string[]; more: number };
 }
 
 // Quarter, Month, QuartersAndMonths — reused from shared/timeline (compute-quarters-and-months).

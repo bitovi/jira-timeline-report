@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { calculateReportStatuses, calculateNewlyFlags, WithRollupStatus } from './work-status';
+import {
+  calculateReportStatuses,
+  calculateNewlyFlags,
+  getChildMismatch,
+  getJiraColor,
+  WithRollupStatus,
+} from './work-status';
+import { WorkState, WorkStateChild } from '../../rollup/work-state/work-state';
 import { rollupAndRollback, WithIssueLastPeriod } from '../../rolledup-and-rolledback/rollup-and-rollback';
 import { WithBlockedStatuses } from '../../rollup/blocked-status-issues/blocked-status-issues';
 import { WithDateRollup } from '../../rollup/dates/dates';
@@ -96,10 +103,12 @@ describe('calculateReportStatuses', () => {
             newlyStarted: false,
             newlyCompleted: false,
             newlyDated: false,
+            jiraColor: 'complete',
           },
           design: {
             issueKeys: [] as string[],
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -107,6 +116,7 @@ describe('calculateReportStatuses', () => {
           dev: {
             lastPeriod: {},
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -114,6 +124,7 @@ describe('calculateReportStatuses', () => {
           qa: {
             issueKeys: [] as string[],
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -121,6 +132,7 @@ describe('calculateReportStatuses', () => {
           uat: {
             issueKeys: [] as string[],
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -143,6 +155,7 @@ describe('calculateReportStatuses', () => {
           design: {
             issueKeys: [],
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -156,10 +169,12 @@ describe('calculateReportStatuses', () => {
             statusFrom: {
               message: 'Everything is done',
             },
+            jiraColor: 'complete',
           },
           qa: {
             issueKeys: [],
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -174,10 +189,12 @@ describe('calculateReportStatuses', () => {
             newlyStarted: false,
             newlyCompleted: false,
             newlyDated: false,
+            jiraColor: 'notstarted',
           },
           uat: {
             issueKeys: [],
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -197,6 +214,7 @@ describe('calculateReportStatuses', () => {
           design: {
             issueKeys: [],
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -204,6 +222,7 @@ describe('calculateReportStatuses', () => {
           dev: {
             lastPeriod: null,
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -211,6 +230,7 @@ describe('calculateReportStatuses', () => {
           qa: {
             issueKeys: [],
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -224,10 +244,12 @@ describe('calculateReportStatuses', () => {
             newlyStarted: false,
             newlyCompleted: false,
             newlyDated: false,
+            jiraColor: 'complete',
           },
           uat: {
             issueKeys: [],
             status: 'unknown',
+            jiraColor: 'unknown',
             statusFrom: {
               message: 'there is no timing data',
             },
@@ -462,5 +484,176 @@ describe('calculateNewlyFlags', () => {
     const due = new Date(2024, 6, 1);
     const flags = calculateNewlyFlags({ start, due }, { start, due }, when, today);
     expect(flags).toEqual({ newlyStarted: false, newlyCompleted: false, newlyDated: false });
+  });
+});
+
+describe('getJiraColor', () => {
+  const base = { state: 'inprogress' as WorkState, blocked: false, warning: false, timing: null };
+
+  it('uses the own status category', () => {
+    expect(getJiraColor({ ...base, state: 'done' })).toBe('complete');
+    expect(getJiraColor({ ...base, state: 'inprogress' })).toBe('ontrack');
+    expect(getJiraColor({ ...base, state: 'todo' })).toBe('notstarted');
+    expect(getJiraColor({ ...base, state: null })).toBe('notstarted');
+  });
+
+  it('lets Blocked, Warning, then Behind/Ahead/New override In Progress and To Do, in that order', () => {
+    expect(getJiraColor({ ...base, blocked: true, warning: true, timing: 'behind' })).toBe('blocked');
+    expect(getJiraColor({ ...base, state: 'todo', warning: true, timing: 'new' })).toBe('warning');
+    expect(getJiraColor({ ...base, timing: 'behind' })).toBe('behind');
+    expect(getJiraColor({ ...base, timing: 'ahead' })).toBe('ahead');
+    expect(getJiraColor({ ...base, state: 'todo', timing: 'new' })).toBe('new');
+  });
+
+  it('never overrides Done', () => {
+    expect(getJiraColor({ state: 'done', blocked: true, warning: true, timing: 'behind' })).toBe('complete');
+  });
+});
+
+describe('getChildMismatch', () => {
+  const child = (key: string, state: WorkState): WorkStateChild => ({ key, summary: key, type: 'Story', state });
+  const children: Record<WorkState, WorkStateChild[]> = {
+    todo: [child('T-1', 'todo')],
+    inprogress: [child('D-1', 'done'), child('T-1', 'todo'), child('P-1', 'inprogress')],
+    done: [child('D-1', 'done')],
+  };
+  const mismatch = (own: WorkState, childrenState: WorkState) =>
+    getChildMismatch({ own, children: childrenState, state: null, childStates: children[childrenState] });
+
+  it.each([
+    ['todo', 'todo'],
+    ['inprogress', 'todo'],
+    ['inprogress', 'inprogress'],
+    ['done', 'done'],
+  ] as const)('is solid for own %s with children %s', (own, childrenState) => {
+    expect(mismatch(own, childrenState)).toBeUndefined();
+  });
+
+  it.each([
+    ['todo', 'inprogress', ['D-1', 'P-1']],
+    ['todo', 'done', ['D-1']],
+    ['inprogress', 'done', ['D-1']],
+    ['done', 'todo', ['T-1']],
+    ['done', 'inprogress', ['T-1', 'P-1']],
+  ] as const)(
+    'is striped for own %s with children %s, listing the disagreeing children',
+    (own, childrenState, keys) => {
+      const result = mismatch(own, childrenState);
+      expect(result).toMatchObject({ own, children: childrenState });
+      expect(result!.issues.map((issue) => issue.key)).toEqual(keys);
+    },
+  );
+
+  it('is never set without children or for a release', () => {
+    expect(getChildMismatch({ own: 'done', children: null, state: 'done', childStates: [] })).toBeUndefined();
+    expect(getChildMismatch({ own: null, children: 'done', state: 'done', childStates: [] })).toBeUndefined();
+  });
+});
+
+describe('calculateReportStatuses jiraColor', () => {
+  const pastStart = new Date(2020, 9, 1);
+  const pastDue = new Date(2020, 10, 30);
+  const workState = (own: WorkState, childrenState: WorkState | null = null) => ({
+    own,
+    children: childrenState,
+    state: own,
+    childStates: [],
+  });
+  const item = (key: string, statusCategory: string, extra: object = {}) => ({
+    key,
+    type: 'Story',
+    statusCategory,
+    rollupDates: { start: pastStart, due: pastDue },
+    issueLastPeriod: { rollupDates: { start: pastStart, due: pastDue }, workTypeRollups: { children: {} } },
+    workTypeRollups: { children: {} },
+    blockedStatusIssues: [],
+    warningIssues: [],
+    workState: workState(statusCategory === 'Done' ? 'done' : 'inprogress'),
+    ...extra,
+  });
+
+  it('keeps status from dates while jiraColor follows the Jira status (scenario 4)', () => {
+    const [result] = calculateReportStatuses([item('S-1', 'In Progress')] as IssueOrReleaseForWorkStatus[], new Date());
+    expect(result.rollupStatuses.rollup.status).toBe('complete');
+    expect(result.rollupStatuses.rollup.jiraColor).toBe('ontrack');
+    expect(result.rollupStatuses.rollup.childMismatch).toBeUndefined();
+  });
+
+  it('applies Behind from the due date even after the dates have passed', () => {
+    const [result] = calculateReportStatuses(
+      [
+        item('S-1', 'In Progress', {
+          issueLastPeriod: {
+            rollupDates: { start: pastStart, due: new Date(2020, 9, 15) },
+            workTypeRollups: { children: {} },
+          },
+        }),
+      ] as IssueOrReleaseForWorkStatus[],
+      new Date(),
+    );
+    expect(result.rollupStatuses.rollup.jiraColor).toBe('behind');
+  });
+
+  it('sets childMismatch from the work state (scenario 5)', () => {
+    const [result] = calculateReportStatuses(
+      [
+        item('E-1', 'Done', {
+          workState: {
+            own: 'done',
+            children: 'inprogress',
+            state: 'inprogress',
+            childStates: [{ key: 'S-1', summary: 'S-1', type: 'Story', state: 'inprogress' }],
+          },
+        }),
+      ] as IssueOrReleaseForWorkStatus[],
+      new Date(),
+    );
+    expect(result.rollupStatuses.rollup.jiraColor).toBe('complete');
+    expect(result.rollupStatuses.rollup.childMismatch).toMatchObject({ own: 'done', children: 'inprogress' });
+  });
+
+  it("colors a lane by its issues' combined state, with Blocked and Warning overrides (scenario 8b)", () => {
+    const lane = { start: pastStart, due: pastDue, issueKeys: ['S-1', 'S-2'] };
+    const epic = item('E-1', 'In Progress', {
+      type: 'Epic',
+      workTypeRollups: { children: { dev: lane } },
+      issueLastPeriod: {
+        rollupDates: { start: pastStart, due: pastDue },
+        workTypeRollups: { children: { dev: lane } },
+      },
+    });
+    const statuses = (s2: object) =>
+      calculateReportStatuses(
+        [epic, item('S-1', 'Done'), item('S-2', 'In Progress', s2)] as IssueOrReleaseForWorkStatus[],
+        new Date(),
+      )[0].rollupStatuses.dev!;
+
+    expect(statuses({})).toMatchObject({ status: 'complete', jiraColor: 'ontrack' });
+    expect(statuses({ warningIssues: [{ key: 'S-2' }] })).toMatchObject({ jiraColor: 'warning' });
+    expect(statuses({ blockedStatusIssues: [{ key: 'S-2' }] })).toMatchObject({ jiraColor: 'blocked' });
+  });
+
+  it('counts undated issues of the work type in a Jira-mode lane', () => {
+    // Only S-1 has dates, so it's the only key in the timing lane; S-2 is undated and In Progress.
+    const lane = { start: pastStart, due: pastDue, issueKeys: ['S-1'] };
+    const epic = item('E-1', 'In Progress', {
+      type: 'Epic',
+      workTypeRollups: { children: { dev: lane } },
+      issueLastPeriod: {
+        rollupDates: { start: pastStart, due: pastDue },
+        workTypeRollups: { children: { dev: lane } },
+      },
+      workState: { ...workState('inprogress'), workTypeIssueKeys: { dev: ['S-1', 'S-2'] } },
+    });
+    const [result] = calculateReportStatuses(
+      [epic, item('S-1', 'Done'), item('S-2', 'In Progress', { rollupDates: {} })] as IssueOrReleaseForWorkStatus[],
+      new Date(),
+    );
+
+    expect(result.rollupStatuses.dev).toMatchObject({
+      status: 'complete',
+      jiraColor: 'ontrack',
+      jiraIssueKeys: ['S-1', 'S-2'],
+    });
   });
 });

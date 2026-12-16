@@ -10,6 +10,8 @@ import {
   filterIssuesKeepingUndated,
   parseISODateRangeBoundary,
   DateRangeEmptyState,
+  ColorByProvider,
+  toColorBy,
 } from '../../shared/timeline';
 import {
   computeAxisRange,
@@ -55,6 +57,8 @@ export interface GanttGridProps {
   roundToObs: CanObservable<string>;
   breakdownObs: CanObservable<boolean>;
   showPercentCompleteObs: CanObservable<boolean>;
+  /** `'jira'` colors bars by each item's own Jira status; anything else by dates. Optional; defaults to dates. */
+  colorByObs?: CanObservable<string>;
   /**
    * `routeData.effectiveDueDateStart` — ISO `YYYY-MM-DD` lower bound of the due-date range
    * filter (shared with the Scatter Plot). Empty/omitted means unbounded on this side.
@@ -66,6 +70,16 @@ export interface GanttGridProps {
    */
   dateRangeEndObs?: CanObservable<string>;
 }
+
+/** Stable no-op observable used when `colorByObs` isn't supplied. */
+const NO_COLOR_BY_OBS: CanObservable<string> = {
+  value: 'dates',
+  getData: () => 'dates',
+  get: () => 'dates',
+  set: () => undefined,
+  on: () => undefined,
+  off: () => undefined,
+};
 
 /** Stable no-op observable used when `filteredDerivedIssuesObs` isn't supplied. */
 const NO_DERIVED_ISSUES_OBS: CanObservable<AncestorRef[]> = {
@@ -93,6 +107,7 @@ export const GanttGrid: React.FC<GanttGridProps> = (props) => {
   const roundTo = useCanObservable(props.roundToObs);
   const breakdown = useCanObservable(props.breakdownObs);
   const showPercentComplete = useCanObservable(props.showPercentCompleteObs);
+  const colorBy = toColorBy(useCanObservable(props.colorByObs ?? NO_COLOR_BY_OBS));
   const dateRangeStart = useCanObservable(props.dateRangeStartObs ?? NO_DATE_RANGE_OBS);
   const dateRangeEnd = useCanObservable(props.dateRangeEndObs ?? NO_DATE_RANGE_OBS);
 
@@ -178,67 +193,69 @@ export const GanttGrid: React.FC<GanttGridProps> = (props) => {
   const childIssues = modalIssue ? getAllChildren(modalIssue) : [];
 
   return (
-    <div style={{ overflow: 'hidden' }} data-testid="gantt-grid">
-      {showEmptyRangeState ? (
-        <DateRangeEmptyState />
-      ) : (
-        <div
-          style={{
-            display: 'grid',
-            width: '100%',
-            gridTemplateColumns,
-            gridTemplateRows: `auto auto repeat(${rows.length}, auto)`,
-          }}
-        >
-          <QuarterAndMonthHeaders quarters={qam.quarters} months={qam.months} columnOffset={gutter} />
-          <TodayLine
-            marginLeftPercent={todayMargin}
-            monthCount={monthCount}
-            rowCount={rows.length}
-            columnOffset={gutter}
+    <ColorByProvider colorBy={colorBy}>
+      <div style={{ overflow: 'hidden' }} data-testid="gantt-grid">
+        {showEmptyRangeState ? (
+          <DateRangeEmptyState />
+        ) : (
+          <div
+            style={{
+              display: 'grid',
+              width: '100%',
+              gridTemplateColumns,
+              gridTemplateRows: `auto auto repeat(${rows.length}, auto)`,
+            }}
+          >
+            <QuarterAndMonthHeaders quarters={qam.quarters} months={qam.months} columnOffset={gutter} />
+            <TodayLine
+              marginLeftPercent={todayMargin}
+              monthCount={monthCount}
+              rowCount={rows.length}
+              columnOffset={gutter}
+            />
+            <GridLines monthCount={monthCount} rowCount={rows.length} columnOffset={gutter} />
+
+            {rows.map((row, index) => {
+              const gridRow = index + 3;
+              if (row.type === 'group') {
+                return <GroupRow key={`group-${row.issue.key}`} group={row.issue} gridRow={gridRow} />;
+              }
+              return (
+                <IssueRow
+                  key={row.issue.key}
+                  issue={row.issue}
+                  depth={row.depth}
+                  isShowingChildren={row.isShowingChildren}
+                  hasChildren={getChildren(row.issue).length > 0}
+                  anyExpanded={anyExpanded}
+                  onToggle={toggle}
+                  showPercentComplete={showPercentComplete}
+                  onPercentCompleteClick={setModalIssue}
+                  range={range}
+                  roundTo={roundTo}
+                  isDense={isDense}
+                  isBreakdown={breakdown}
+                  workTypesWithWork={workTypesWithWork}
+                  textSizeClass={density.textSize}
+                  expandPaddingClass={density.expandPadding}
+                  gridRow={gridRow}
+                  timelineGridColumn={timelineGridColumn}
+                  striped={index % 2 === 1}
+                />
+              );
+            })}
+          </div>
+        )}
+
+        {modalIssue && (
+          <PercentCompleteModal
+            isOpen={true}
+            onClose={() => setModalIssue(null)}
+            issue={modalIssue}
+            childIssues={childIssues}
           />
-          <GridLines monthCount={monthCount} rowCount={rows.length} columnOffset={gutter} />
-
-          {rows.map((row, index) => {
-            const gridRow = index + 3;
-            if (row.type === 'group') {
-              return <GroupRow key={`group-${row.issue.key}`} group={row.issue} gridRow={gridRow} />;
-            }
-            return (
-              <IssueRow
-                key={row.issue.key}
-                issue={row.issue}
-                depth={row.depth}
-                isShowingChildren={row.isShowingChildren}
-                hasChildren={getChildren(row.issue).length > 0}
-                anyExpanded={anyExpanded}
-                onToggle={toggle}
-                showPercentComplete={showPercentComplete}
-                onPercentCompleteClick={setModalIssue}
-                range={range}
-                roundTo={roundTo}
-                isDense={isDense}
-                isBreakdown={breakdown}
-                workTypesWithWork={workTypesWithWork}
-                textSizeClass={density.textSize}
-                expandPaddingClass={density.expandPadding}
-                gridRow={gridRow}
-                timelineGridColumn={timelineGridColumn}
-                striped={index % 2 === 1}
-              />
-            );
-          })}
-        </div>
-      )}
-
-      {modalIssue && (
-        <PercentCompleteModal
-          isOpen={true}
-          onClose={() => setModalIssue(null)}
-          issue={modalIssue}
-          childIssues={childIssues}
-        />
-      )}
-    </div>
+        )}
+      </div>
+    </ColorByProvider>
   );
 };

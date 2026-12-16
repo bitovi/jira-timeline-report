@@ -3,6 +3,7 @@ import { WORK_TYPES, WORK_TYPE_LABELS, WORK_TYPE_SYMBOLS } from '../types';
 import { getStatusColorClass, getStatusLabel, getStatusTextClass } from './statusClass';
 import { formatDate } from './formatDate';
 import { dateSlip } from './dateSlip';
+import { getDrawnStatus, type ColorBy } from '../../shared/timeline/helpers/status';
 
 /** A start/due date plus the driving child issue that produced it, for the "always shown" detail strip. */
 export interface IssuePopupDateDetail {
@@ -68,14 +69,14 @@ const dateDetail = (
  * (shown once, in the popup subheader) plus one row per {@link WORK_TYPES} entry — either a
  * populated status/date row or an N/A row when the issue has no work of that type.
  */
-export const buildIssuePopupViewModel = (issue: IssueOrRelease): IssuePopupViewModel => {
+export const buildIssuePopupViewModel = (issue: IssueOrRelease, colorBy: ColorBy = 'dates'): IssuePopupViewModel => {
   const rollup = issue.rollupStatuses.rollup;
   const rollupSlip = dateSlip(rollup);
 
   const workTypeRows: IssuePopupWorkTypeRow[] = WORK_TYPES.map((type) => {
     const wt = issue.rollupStatuses[type];
-    const hasWork = Boolean(wt?.issueKeys?.length);
-    const status = wt?.status ?? 'unknown';
+    const hasWork = Boolean(wt?.issueKeys?.length || (colorBy === 'jira' && wt?.jiraIssueKeys?.length));
+    const status = getDrawnStatus(wt, colorBy);
     const slip = hasWork ? dateSlip(wt ?? {}) : { kind: 'none' as const };
 
     return {
@@ -85,7 +86,7 @@ export const buildIssuePopupViewModel = (issue: IssueOrRelease): IssuePopupViewM
       hasWork,
       colorClass: getStatusColorClass(status),
       statusTextClass: getStatusTextClass(status),
-      statusLabel: getStatusLabel(status),
+      statusLabel: getStatusLabel(status, colorBy),
       dateRangeLabel: hasWork ? formatDateRange(wt?.start, wt?.due) : '',
       wasLabel: slip.kind !== 'none' ? `was ${slip.label}` : undefined,
       wasKind: slip.kind,
@@ -95,8 +96,8 @@ export const buildIssuePopupViewModel = (issue: IssueOrRelease): IssuePopupViewM
   });
 
   return {
-    colorClass: getStatusColorClass(rollup.status),
-    statusLabel: getStatusLabel(rollup.status),
+    colorClass: getStatusColorClass(getDrawnStatus(rollup, colorBy)),
+    statusLabel: getStatusLabel(getDrawnStatus(rollup, colorBy), colorBy),
     dateRangeLabel: formatDateRange(rollup.start, rollup.due),
     wasLabel: rollupSlip.kind !== 'none' ? `was ${rollupSlip.label}` : undefined,
     wasKind: rollupSlip.kind,

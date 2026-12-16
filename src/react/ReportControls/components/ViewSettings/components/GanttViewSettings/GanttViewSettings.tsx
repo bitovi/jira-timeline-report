@@ -9,6 +9,7 @@ import GroupBy from '../../shared/components/GroupBy';
 import SortBy from '../../shared/components/SortBy';
 import Hr from '../../../../../components/Hr';
 import RoundDatesTo from '../../shared/components/RoundDatesTo';
+import ColorBy from '../../shared/components/ColorBy';
 import StatusesShownAsPlanning from '../../shared/components/StatusesShownAsPlanning';
 import { useSelectedIssueType } from '../../../../../services/issues';
 import { useFeatures } from '../../../../../services/features';
@@ -32,6 +33,9 @@ const GanttViewSettings: FC = () => {
       <Hr />
       <SettingsSection title="round dates to" centered>
         <RoundDatesTo />
+      </SettingsSection>
+      <SettingsSection title="color by" centered>
+        <ColorBy />
       </SettingsSection>
       <Hr />
       <SettingsSection title="view options">

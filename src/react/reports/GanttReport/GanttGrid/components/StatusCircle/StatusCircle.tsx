@@ -1,13 +1,17 @@
 import React from 'react';
 import { getStatusColorClass } from '../../../../shared/timeline/helpers/status';
+import type { CSSProperties } from 'react';
 
 export type StatusCircleVariant = 'empty-set-current' | 'past-due' | 'empty-set-past';
 
 export interface StatusCircleProps {
   variant: StatusCircleVariant;
-  /** Rollup status — used for `'past-due'`; ignored for the two empty-set variants (which
-   * always use the "notstarted" look, matching the legacy `makeEmptySetCurrent`/`makeEmptySetInThePast`). */
+  /** Rollup status — used for `'past-due'`, and for `'empty-set-current'` when given (Jira status mode
+   * colors undated items). Without it the empty-set variants use the "notstarted" look, matching the
+   * legacy `makeEmptySetCurrent`/`makeEmptySetInThePast`. */
   status?: string;
+  /** Optional stripes for `'past-due'` and `'empty-set-current'` (from `getStripeStyle`, thin variant). */
+  stripe?: { className: string; style: CSSProperties } | null;
   isDense: boolean;
 }
 
@@ -17,7 +21,7 @@ export interface StatusCircleProps {
  *
  * Ports gantt-grid.js's `makeCircleForStatus`, `makeEmptySetCurrent`, `makeEmptySetInThePast`.
  */
-export const StatusCircle: React.FC<StatusCircleProps> = ({ variant, status, isDense }) => {
+export const StatusCircle: React.FC<StatusCircleProps> = ({ variant, status, stripe, isDense }) => {
   if (variant === 'empty-set-past') {
     // Text-only (no background fill) — matches `makeEmptySetInThePast`'s `color-text-notstarted`.
     return (
@@ -32,12 +36,13 @@ export const StatusCircle: React.FC<StatusCircleProps> = ({ variant, status, isD
     );
   }
 
-  const circleStatus = variant === 'empty-set-current' ? 'notstarted' : (status ?? 'notstarted');
+  const circleStatus = status ?? 'notstarted';
 
   return (
     <div className={isDense ? 'p-1' : 'p-2'}>
       <span
-        className={`${getStatusColorClass(circleStatus)} w-4 h-4 text-xs rounded-full flex items-center justify-center relative z-30`}
+        className={`${getStatusColorClass(circleStatus)} ${stripe?.className ?? ''} w-4 h-4 text-xs rounded-full flex items-center justify-center relative z-30`}
+        style={stripe?.style}
         data-testid="status-circle"
       >
         {variant === 'empty-set-current' ? <img src="./images/empty-set.svg" alt="" /> : '←'}

@@ -184,6 +184,11 @@ export const CHILD_PARAMS = {
     defaultRaw: 'day',
   },
   primaryReportBreakdown: boolean(),
+  colorBy: {
+    parse: (raw) => (raw === 'jira' ? 'jira' : 'dates'),
+    stringify: fromString,
+    defaultRaw: 'dates',
+  },
   showPercentComplete: boolean(),
   uncertaintyWeight: {
     parse: (raw) => {

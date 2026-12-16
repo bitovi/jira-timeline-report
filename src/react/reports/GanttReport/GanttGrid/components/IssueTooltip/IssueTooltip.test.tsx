@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { IssueTooltip } from './IssueTooltip';
 import { makeIssue } from '../../fixtures';
+import { ColorByProvider, type ColorBy } from '../../../../shared/timeline/helpers';
 
 describe('IssueTooltip', () => {
   it('renders the trigger children and no popup content initially', () => {
@@ -41,5 +42,40 @@ describe('IssueTooltip', () => {
     render(<IssueTooltip issue={issue}>{(triggerProps) => <button {...triggerProps}>trigger</button>}</IssueTooltip>);
     fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
     expect(await screen.findByText('DEV')).toBeInTheDocument();
+  });
+
+  describe('status messages', () => {
+    const open = async (issue: ReturnType<typeof makeIssue>, colorBy: ColorBy) => {
+      render(
+        <ColorByProvider colorBy={colorBy}>
+          <IssueTooltip issue={issue}>{(triggerProps) => <button {...triggerProps}>trigger</button>}</IssueTooltip>
+        </ColorByProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
+      return screen.findByTestId('issue-tooltip');
+    };
+    const mismatched = makeIssue({
+      key: 'E',
+      type: 'Epic',
+      statusFrom: { message: 'Issue is in the past, but not marked as done', warning: true },
+      childMismatch: {
+        own: 'done',
+        children: 'inprogress',
+        issues: [{ key: 'S-1', summary: 'Payment form', type: 'Story', url: 'https://x/S-1', state: 'inprogress' }],
+      },
+    });
+
+    it('shows the statusFrom warning in Dates mode', async () => {
+      const tooltip = await open(mismatched, 'dates');
+      expect(tooltip).toHaveTextContent('Issue is in the past, but not marked as done');
+      expect(screen.queryByTestId('child-mismatch')).not.toBeInTheDocument();
+    });
+
+    it('explains the disagreement and lists the children in Jira mode', async () => {
+      await open(mismatched, 'jira');
+      expect(screen.getByTestId('child-mismatch')).toHaveTextContent('This epic is Done, but 1 story is still open:');
+      expect(screen.getByRole('link', { name: 'S-1' })).toHaveAttribute('href', 'https://x/S-1');
+      expect(screen.queryByText('Issue is in the past, but not marked as done')).not.toBeInTheDocument();
+    });
   });
 });

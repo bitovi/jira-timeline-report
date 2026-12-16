@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { cellState } from './cellState';
+import { cellState, noDateColor } from './cellState';
 
 describe('cellState', () => {
   test('missing rollup → na', () => {
@@ -21,5 +21,16 @@ describe('cellState', () => {
 
   test('dated work missing a status falls back to unknown', () => {
     expect(cellState({ issueKeys: ['A-1'], due: new Date('2025-03-01') })).toBe('unknown');
+  });
+
+  test('Jira mode fills an undated cell with its Jira color, counting undated-only lanes', () => {
+    const undated = { status: 'unknown', jiraColor: 'blocked', issueKeys: ['D-1'], due: null };
+    expect(cellState(undated, 'dates')).toBe('nodate');
+    expect(cellState(undated, 'jira')).toBe('nodate:blocked');
+    expect(noDateColor(cellState(undated, 'jira'))).toBe('blocked');
+
+    const undatedOnly = { status: 'unknown', jiraColor: 'ontrack', issueKeys: [], jiraIssueKeys: ['D-2'], due: null };
+    expect(cellState(undatedOnly, 'dates')).toBe('na');
+    expect(cellState(undatedOnly, 'jira')).toBe('nodate:ontrack');
   });
 });

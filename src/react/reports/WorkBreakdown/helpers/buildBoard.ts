@@ -8,6 +8,7 @@ import { density } from './density';
 import { adfToBlocks } from '../../../components/AdfBlocks';
 import { matchesAllFilterRows } from '../../../../jira/rollup/filter-rows/filter-rows';
 import type { FilterRow } from '../../../../jira/rollup/filter-rows/filter-rows';
+import { getDrawnStatus, type ColorBy } from '../../shared/timeline/helpers/status';
 
 /**
  * Compose the pure helpers into a render-ready {@link Board} view model. The component just maps
@@ -23,6 +24,7 @@ import type { FilterRow } from '../../../../jira/rollup/filter-rows/filter-rows'
  *   any) render within an already-shown card, evaluated against each child only. Doesn't affect
  *   whether the card itself shows; a card with zero matching children still renders (with an
  *   empty child list).
+ * @param colorBy Which status key to draw: the rollup `status` (dates) or `jiraColor`.
  */
 export const buildBoard = (
   primaryIssues: IssueOrRelease[],
@@ -31,6 +33,7 @@ export const buildBoard = (
   planningIssues: IssueOrRelease[] = [],
   filterRows: FilterRow[] = [],
   childFilterRows: FilterRow[] = [],
+  colorBy: ColorBy = 'dates',
 ): Board => {
   const byKey = new Map(allIssues.map((issue) => [issue.key, issue]));
   const planningKeys = new Set(planningIssues.map((issue) => issue.key));
@@ -53,7 +56,7 @@ export const buildBoard = (
       return {
         type,
         symbol: WORK_TYPE_SYMBOLS[type],
-        status: wt?.status ?? 'unknown',
+        status: getDrawnStatus(wt, colorBy),
         due: wt?.due ?? null,
         slip: dateSlip({ status: wt?.status, due: wt?.due, lastPeriod: wt?.lastPeriod }),
       };
@@ -63,7 +66,7 @@ export const buildBoard = (
       key: child.key,
       name: child.summary,
       issue: child,
-      cells: workTypes.map((type) => cellState(child.rollupStatuses[type])),
+      cells: workTypes.map((type) => cellState(child.rollupStatuses[type], colorBy)),
     }));
 
     const statusRows: StatusRow[] = children.map((child, i) => ({
@@ -72,7 +75,9 @@ export const buildBoard = (
       issue: child,
       // Prefer the child's authoritative rollup status; fall back to a computed rollup only when
       // no rollup status is available (Question #5 → Option A).
-      status: child.rollupStatuses.rollup?.status ?? childRollup(matrixRows[i].cells),
+      status: child.rollupStatuses.rollup
+        ? getDrawnStatus(child.rollupStatuses.rollup, colorBy)
+        : childRollup(matrixRows[i].cells),
     }));
 
     const statusSummaryBlocks = adfToBlocks(primary.statusSummary);
@@ -82,7 +87,7 @@ export const buildBoard = (
         key: primary.key,
         title: primary.summary,
         issue: primary,
-        status: primary.rollupStatuses.rollup.status,
+        status: getDrawnStatus(primary.rollupStatuses.rollup, colorBy),
         due: primary.rollupStatuses.rollup.due ?? null,
         slip: dateSlip(primary.rollupStatuses.rollup),
         statusSummary: statusSummaryBlocks.length ? { blocks: statusSummaryBlocks } : undefined,

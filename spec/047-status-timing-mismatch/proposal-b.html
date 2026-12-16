@@ -1,0 +1,1252 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>047 Proposal B: Color by Jira status</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        max-width: 1100px;
+        margin: 24px auto;
+        padding: 0 16px;
+        line-height: 1.4;
+      }
+      .mock {
+        --c: #22a06b;
+        --o: #388bff;
+        --n: #8590a2;
+        --a: #2898bd;
+        --b: #e2483d;
+      }
+      .sub {
+        color: GrayText;
+        margin-top: 0;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 12px;
+        margin: 12px 0 20px;
+      }
+      .card {
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        padding: 10px 12px;
+        background: Canvas;
+      }
+      .card h3 {
+        margin: 0 0 6px;
+      }
+      .card p {
+        margin: 4px 0;
+      }
+      .rec {
+        outline: 2px solid var(--o);
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 8px;
+        border: 1px solid currentColor;
+        margin-left: 6px;
+        vertical-align: middle;
+        font-weight: 400;
+      }
+      section.sc {
+        margin: 26px 0;
+        padding-top: 4px;
+        border-top: 1px solid #ccc;
+      }
+      .panel {
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        padding: 8px 10px;
+        margin: 10px 0;
+        background: Canvas;
+      }
+      .ph {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 6px;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      .verdict {
+        font-weight: 400;
+      }
+      .r {
+        display: grid;
+        grid-template-columns: 220px 1fr 220px;
+        gap: 8px;
+        align-items: center;
+        margin: 3px 0;
+      }
+      .l {
+        font-size: 12px;
+        overflow: hidden;
+      }
+      .l .t {
+        display: block;
+        color: GrayText;
+        font-size: 11px;
+      }
+      .k {
+        position: relative;
+        height: 22px;
+        border-radius: 3px;
+        background: rgba(127, 127, 127, 0.12);
+      }
+      .k::after {
+        content: '';
+        position: absolute;
+        left: 35.5%;
+        top: -2px;
+        bottom: -2px;
+        border-left: 2px dashed currentColor;
+        opacity: 0.55;
+      }
+      .k.tall {
+        height: 30px;
+      }
+      .bar {
+        position: absolute;
+        top: 5px;
+        height: 12px;
+        border-radius: 3px;
+      }
+      .lane {
+        height: 6px;
+      }
+      .s {
+        background-image: repeating-linear-gradient(135deg, var(--x) 0 6px, var(--y) 6px 12px);
+      }
+      .lane.s {
+        background-image: repeating-linear-gradient(135deg, var(--x) 0 3px, var(--y) 3px 6px);
+      }
+      .v {
+        font-size: 12px;
+      }
+      .v .why {
+        display: block;
+        color: GrayText;
+        font-size: 11px;
+      }
+      .ax {
+        position: relative;
+        height: 14px;
+        font-size: 10px;
+        color: GrayText;
+      }
+      .ax span {
+        position: absolute;
+        top: 0;
+      }
+      .warn {
+        color: var(--b);
+        font-weight: 600;
+      }
+      .ok {
+        color: var(--c);
+        font-weight: 600;
+      }
+      .sw {
+        display: inline-block;
+        width: 34px;
+        height: 12px;
+        border-radius: 3px;
+        vertical-align: middle;
+        margin-right: 6px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        font-size: 12px;
+      }
+      table.m {
+        border-collapse: collapse;
+        font-size: 13px;
+        margin: 8px 0;
+      }
+      table.m th,
+      table.m td {
+        border: 1px solid #ccc;
+        padding: 5px 9px;
+        text-align: left;
+        vertical-align: top;
+      }
+      table.m td.st {
+        font-weight: 600;
+      }
+      .wrap {
+        overflow-x: auto;
+      }
+      ol.sit li {
+        margin: 4px 0;
+      }
+      .ctl {
+        display: inline-flex;
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        overflow: hidden;
+        font-size: 13px;
+        margin-left: 8px;
+        vertical-align: middle;
+      }
+      .ctl span {
+        padding: 3px 10px;
+      }
+      .ctl .on {
+        background: var(--o);
+        color: #fff;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+      .mode {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: GrayText;
+        margin-left: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="mock">
+      <h1>Proposal B: "Color by" Jira status</h1>
+      <p class="sub">
+        Mock Gantt rows for <a href="./proposal-b.md">proposal-b.md</a>. Today is Dec 15 (dashed line). Range: Oct 1 –
+        Apr 30. Each scenario is drawn in both modes.
+      </p>
+      <nav aria-label="Contents">
+        <a href="#rules">Rules</a> · <a href="#legend">Legend</a> · <a href="#s1">1</a> · <a href="#s2">2</a> ·
+        <a href="#s3">3</a> · <a href="#s4">4</a> · <a href="#s5">5</a> · <a href="#s6">6</a> · <a href="#s7">7</a> ·
+        <a href="#s8a">8a</a> · <a href="#s8b">8b</a> · <a href="#s8c">8c</a> · <a href="#s9">9</a> ·
+        <a href="#s10">10</a> · <a href="#s11">11</a> · <a href="#s12">12</a>
+      </nav>
+
+      <section id="rules">
+        <h2>Rules</h2>
+        <p>
+          <b>View settings → Color by</b>
+          <span class="ctl" aria-label="Color by: Dates"
+            ><span class="on">Dates</span><span class="">Jira status</span></span
+          >
+          Default is <b>Dates</b> (today's behavior, no stripes). The default flips to Jira status after rollout.
+        </p>
+        <h3>Jira status mode</h3>
+        <ol class="sit">
+          <li><b>Color = the item's own Jira status:</b> Done → green, In Progress → blue, To Do → gray.</li>
+          <li>
+            <b>Overrides</b> (as today): Blocked, Warning, Behind, Ahead, New. They override In Progress and To Do,
+            never Done.
+          </li>
+          <li><b>Dates only set position.</b> Late work is a bar left of the today line, not a green bar.</li>
+          <li>
+            <b>Stripes</b> = the item's own status disagrees with its children's combined state. Blocked and Warning
+            stay solid. Lanes and releases are never striped.
+          </li>
+        </ol>
+        <div class="wrap">
+          <table class="m">
+            <thead>
+              <tr>
+                <th>Own status ↓ / Children →</th>
+                <th>All To Do</th>
+                <th>In Progress (or mixed)</th>
+                <th>All Done</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>To Do</td>
+                <td>solid gray</td>
+                <td class="st">striped gray + blue</td>
+                <td class="st">striped gray + green</td>
+              </tr>
+              <tr>
+                <td>In Progress</td>
+                <td>solid blue (kickoff)</td>
+                <td>solid blue</td>
+                <td class="st">striped blue + green</td>
+              </tr>
+              <tr>
+                <td>Done</td>
+                <td class="st">striped green + gray</td>
+                <td class="st">striped green + blue</td>
+                <td>solid green</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <h2 id="legend">Legend</h2>
+      <p><b>Dates mode</b> (today):</p>
+      <div class="legend">
+        <span><i class="sw" style="background: var(--c)"></i>Complete</span>
+        <span><i class="sw" style="background: var(--o)"></i>On Track</span>
+        <span><i class="sw" style="background: var(--n)"></i>Not Started</span>
+        <span><i class="sw" style="background: var(--a)"></i>Ahead</span>
+        <span><i class="sw" style="background: var(--b)"></i>Blocked</span>
+      </div>
+      <p><b>Jira status mode</b>:</p>
+      <div class="legend">
+        <span><i class="sw" style="background: var(--c)"></i>Done</span>
+        <span><i class="sw" style="background: var(--o)"></i>In Progress</span>
+        <span><i class="sw" style="background: var(--n)"></i>To Do</span>
+        <span><i class="sw" style="background: var(--a)"></i>Ahead</span>
+        <span><i class="sw" style="background: var(--b)"></i>Blocked</span>
+        <span><i class="sw s" style="--x: var(--n); --y: var(--o)"></i>Parent and children disagree</span>
+      </div>
+
+      <section class="sc" id="s1">
+        <h2>1. Epic past due, stories in a mix of statuses</h2>
+        <p>
+          Epic E is In Progress, Oct 1 – Nov 30. Today it all looks finished; in Jira mode the open work shows its real
+          status, left of the today line.
+        </p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Everything green</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic E</b><span class="t">In Progress · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S1<span class="t">Done · Oct 1–Nov 10</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 19%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S2<span class="t">In Progress · Oct 15–Nov 20</span></div>
+            <div class="k"><i class="bar" style="left: 6.6%; width: 17.1%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why">dates are past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S3<span class="t">To Do · Nov 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 13.7%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why">dates are past</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Real statuses; position shows it's late</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic E</b><span class="t">In Progress · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why">children mixed: no stripe</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S1<span class="t">Done · Oct 1–Nov 10</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 19%; background: var(--c)"></i></div>
+            <div class="v">Done<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S2<span class="t">In Progress · Oct 15–Nov 20</span></div>
+            <div class="k"><i class="bar" style="left: 6.6%; width: 17.1%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why">blue, in the past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S3<span class="t">To Do · Nov 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 13.7%; background: var(--n)"></i></div>
+            <div class="v">To Do<span class="why">gray, in the past</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s2">
+        <h2>2. A story started early, but the epic is To Do</h2>
+        <p>Epic "Search revamp" is To Do, Feb 1 – Apr 30. Story S1 is already In Progress.</p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">All gray</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Search revamp"</b><span class="t">To Do · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 41.7%; background: var(--n)"></i></div>
+            <div class="v">Not Started<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S1<span class="t">In Progress · Feb 1–Mar 15</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 19.9%; background: var(--n)"></i></div>
+            <div class="v">Not Started<span class="why">start is in the future</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S2<span class="t">To Do · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--n)"></i></div>
+            <div class="v">Not Started<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Epic striped gray + blue</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Search revamp"</b><span class="t">To Do · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar s" style="left: 58.3%; width: 41.7%; --x: var(--n); --y: var(--o)"></i></div>
+            <div class="v">striped<span class="why">To Do, but a story is In Progress</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S1<span class="t">In Progress · Feb 1–Mar 15</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 19.9%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S2<span class="t">To Do · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--n)"></i></div>
+            <div class="v">To Do<span class="why"></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s3">
+        <h2>3. Epic In Progress, stories all To Do (kickoff)</h2>
+        <p>Epic E is In Progress, Feb 1 – Apr 30. Its stories are To Do. Decided: this is normal.</p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">All gray</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic E</b><span class="t">In Progress · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 41.7%; background: var(--n)"></i></div>
+            <div class="v">Not Started<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S1<span class="t">To Do · Feb 1–Mar 15</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 19.9%; background: var(--n)"></i></div>
+            <div class="v">Not Started<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S2<span class="t">To Do · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--n)"></i></div>
+            <div class="v">Not Started<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Epic solid blue</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic E</b><span class="t">In Progress · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 41.7%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why">kickoff: solid</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S1<span class="t">To Do · Feb 1–Mar 15</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 19.9%; background: var(--n)"></i></div>
+            <div class="v">To Do<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story S2<span class="t">To Do · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--n)"></i></div>
+            <div class="v">To Do<span class="why"></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s4">
+        <h2>4. One stale story under an epic in mid-flight</h2>
+        <p>
+          Epic "Checkout redesign" is In Progress, Oct 1 – Mar 1. Story "Payment form" is still In Progress but was due
+          Nov 30.
+        </p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">The stale story looks finished</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Checkout redesign"</b><span class="t">In Progress · Oct 1–Mar 1</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 71.6%; background: var(--o)"></i></div>
+            <div class="v">On Track<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Payment form"<span class="t">In Progress · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why">dates are past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Promo codes"<span class="t">In Progress · Dec 1–Mar 1</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 42.7%; background: var(--o)"></i></div>
+            <div class="v">On Track<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">The stale story is blue in the past</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Checkout redesign"</b><span class="t">In Progress · Oct 1–Mar 1</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 71.6%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Payment form"<span class="t">In Progress · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why">blue, in the past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Promo codes"<span class="t">In Progress · Dec 1–Mar 1</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 42.7%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why"></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s5">
+        <h2>5. An epic marked Done, with a story under it still open</h2>
+        <p>
+          Initiative "Q4 Auth" contains epic "Mobile login", which is Done. Story "Forgot-password link" is still In
+          Progress, due Nov 15.
+        </p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Nothing flagged</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Initiative "Q4 Auth"</b><span class="t">In Progress · Oct 1–Jan 31</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 57.8%; background: var(--o)"></i></div>
+            <div class="v">On Track<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Epic "Mobile login"<span class="t">Done · Oct 1–Nov 15</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 21.3%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Forgot-password link"<span class="t">In Progress · Oct 1–Nov 15</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 21.3%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why">dates are past</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Epic striped green + blue</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Initiative "Q4 Auth"</b><span class="t">In Progress · Oct 1–Jan 31</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 57.8%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why">children mixed: no stripe</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Epic "Mobile login"<span class="t">Done · Oct 1–Nov 15</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 21.3%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped<span class="why">Done, but a story is open</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Forgot-password link"<span class="t">In Progress · Oct 1–Nov 15</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 21.3%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why">blue, in the past</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s6">
+        <h2>6. Blocked epic that's also past due</h2>
+        <p>Epic E is In Progress with a "blocked" label, Oct 1 – Nov 30.</p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Same</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic E</b><span class="t">In Progress + blocked · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--b)"></i></div>
+            <div class="v">Blocked<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Same</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic E</b><span class="t">In Progress + blocked · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--b)"></i></div>
+            <div class="v">Blocked<span class="why">overrides In Progress</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s7">
+        <h2>7. Due date pulled in (Ahead)</h2>
+        <p>Story "API cleanup" is In Progress, Jan 5 – Feb 15. Its due date moved earlier since the Compare-to date.</p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Same</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "API cleanup"<span class="t">In Progress · Jan 5–Feb 15</span></div>
+            <div class="k"><i class="bar" style="left: 45.5%; width: 19.4%; background: var(--a)"></i></div>
+            <div class="v">Ahead<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Same</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "API cleanup"<span class="t">In Progress · Jan 5–Feb 15</span></div>
+            <div class="k"><i class="bar" style="left: 45.5%; width: 19.4%; background: var(--a)"></i></div>
+            <div class="v">Ahead<span class="why">overrides In Progress</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s8a">
+        <h2>8a. Lanes: dev finished, QA ongoing</h2>
+        <p>Epic "Reporting" (In Progress) with breakdown on. Lanes are colored by their stories; no stripes.</p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Same colors</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Dev lane</b><span class="t">Oct 1–Nov 30 · all stories Done</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>QA lane</b><span class="t">Dec 1–Mar 1 · a story In Progress</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 42.7%; background: var(--o)"></i></div>
+            <div class="v">On Track<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Same colors</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Dev lane</b><span class="t">Oct 1–Nov 30 · all stories Done</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--c)"></i></div>
+            <div class="v">Done<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>QA lane</b><span class="t">Dec 1–Mar 1 · a story In Progress</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 42.7%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why"></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s8b">
+        <h2>8b. Lanes: dev lane past, one dev story still In Progress</h2>
+        <p></p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Dev looks finished</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Dev lane</b><span class="t">Oct 1–Nov 30 · one story In Progress</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why">dates are past</span></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>QA lane</b><span class="t">Dec 1–Mar 1 · a story In Progress</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 42.7%; background: var(--o)"></i></div>
+            <div class="v">On Track<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Dev is blue in the past</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Dev lane</b><span class="t">Oct 1–Nov 30 · one story In Progress</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why">blue, in the past</span></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>QA lane</b><span class="t">Dec 1–Mar 1 · a story In Progress</span></div>
+            <div class="k"><i class="bar" style="left: 28.9%; width: 42.7%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why"></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s8c">
+        <h2>8c. Epic left In Progress after every story is Done</h2>
+        <p>
+          Epic "Reporting" is In Progress, Oct 1 – Nov 30, and every story is Done. Shown in the normal view (lanes
+          would be all green in both modes).
+        </p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Nothing flagged</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Reporting"</b><span class="t">In Progress · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Exports"<span class="t">Done · Oct 1–Nov 10</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 19%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Charts"<span class="t">Done · Nov 10–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 19%; width: 9.4%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Epic striped blue + green</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Reporting"</b><span class="t">In Progress · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 28.4%; --x: var(--o); --y: var(--c)"></i></div>
+            <div class="v">striped<span class="why">In Progress, but all stories are Done</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Exports"<span class="t">Done · Oct 1–Nov 10</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 19%; background: var(--c)"></i></div>
+            <div class="v">Done<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Charts"<span class="t">Done · Nov 10–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 19%; width: 9.4%; background: var(--c)"></i></div>
+            <div class="v">Done<span class="why"></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s9">
+        <h2>9. A Done epic with a story still open, while its dates span today</h2>
+        <p>Epic "Mobile login" is Done, Nov 1 – Jan 31. Story "Forgot-password link" is still In Progress.</p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Nothing flagged</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Mobile login"</b><span class="t">Done · Nov 1–Jan 31</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 43.1%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Biometric login"<span class="t">Done · Nov 1–Dec 10</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 18.5%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Forgot-password link"<span class="t">In Progress · Nov 1–Jan 15</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 35.5%; background: var(--o)"></i></div>
+            <div class="v">On Track<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Epic striped green + blue</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Mobile login"</b><span class="t">Done · Nov 1–Jan 31</span></div>
+            <div class="k"><i class="bar s" style="left: 14.7%; width: 43.1%; --x: var(--c); --y: var(--o)"></i></div>
+            <div class="v">striped<span class="why">Done, but a story is open</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Biometric login"<span class="t">Done · Nov 1–Dec 10</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 18.5%; background: var(--c)"></i></div>
+            <div class="v">Done<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Forgot-password link"<span class="t">In Progress · Nov 1–Jan 15</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 35.5%; background: var(--o)"></i></div>
+            <div class="v">In Progress<span class="why"></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s10">
+        <h2>10. To Do epic, one story already Done, one To Do</h2>
+        <p>Epic "Search revamp" is To Do, Feb 1 – Apr 30. Story "Spike: index options" was finished early.</p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Nothing flagged</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Search revamp"</b><span class="t">To Do · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 41.7%; background: var(--n)"></i></div>
+            <div class="v">Not Started<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Spike: index options"<span class="t">Done · Feb 1–Feb 15</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 6.6%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Ranking"<span class="t">To Do · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--n)"></i></div>
+            <div class="v">Not Started<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Epic striped gray + blue</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Search revamp"</b><span class="t">To Do · Feb 1–Apr 30</span></div>
+            <div class="k"><i class="bar s" style="left: 58.3%; width: 41.7%; --x: var(--n); --y: var(--o)"></i></div>
+            <div class="v">striped<span class="why">To Do, but work has started (children mixed)</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Spike: index options"<span class="t">Done · Feb 1–Feb 15</span></div>
+            <div class="k"><i class="bar" style="left: 58.3%; width: 6.6%; background: var(--c)"></i></div>
+            <div class="v">Done<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Ranking"<span class="t">To Do · Mar 1–Apr 30</span></div>
+            <div class="k"><i class="bar" style="left: 71.6%; width: 28.4%; background: var(--n)"></i></div>
+            <div class="v">To Do<span class="why"></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s11">
+        <h2>11. To Do epic whose stories are all Done</h2>
+        <p>Epic "Dark mode" is To Do, Oct 1 – Nov 30. The team finished every story but never moved the epic.</p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Nothing flagged</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Dark mode"</b><span class="t">To Do · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why">dates are past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Theme tokens"<span class="t">Done · Oct 1–Oct 31</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 14.7%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Settings toggle"<span class="t">Done · Nov 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 13.7%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Epic striped gray + green</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Dark mode"</b><span class="t">To Do · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 28.4%; --x: var(--n); --y: var(--c)"></i></div>
+            <div class="v">striped<span class="why">To Do, but all stories are Done</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Theme tokens"<span class="t">Done · Oct 1–Oct 31</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 14.7%; background: var(--c)"></i></div>
+            <div class="v">Done<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Settings toggle"<span class="t">Done · Nov 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 13.7%; background: var(--c)"></i></div>
+            <div class="v">Done<span class="why"></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="sc" id="s12">
+        <h2>12. Done epic whose stories are all To Do</h2>
+        <p>Epic "Legacy cleanup" is Done, Oct 1 – Nov 30. Its stories were never started or cancelled.</p>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Dates"
+                ><span class="on">Dates</span><span class="">Jira status</span></span
+              ><span class="mode">default · today</span></span
+            ><span class="verdict">Everything green</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Legacy cleanup"</b><span class="t">Done · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 28.4%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why"></span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Remove v1 API"<span class="t">To Do · Oct 1–Oct 31</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 14.7%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why">dates are past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Drop old tables"<span class="t">To Do · Nov 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 13.7%; background: var(--c)"></i></div>
+            <div class="v">Complete<span class="why">dates are past</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph">
+            <span
+              >Color by<span class="ctl" aria-label="Color by: Jira status"
+                ><span class="">Dates</span><span class="on">Jira status</span></span
+              ></span
+            ><span class="verdict">Epic striped green + gray</span>
+          </div>
+          <div class="r">
+            <div class="l"></div>
+            <div class="ax">
+              <span style="left: 0">Oct</span><span style="left: 14.7%">Nov</span><span style="left: 28.9%">Dec</span
+              ><span style="left: 43.6%">Jan</span><span style="left: 58.3%">Feb</span
+              ><span style="left: 71.6%">Mar</span><span style="left: 86.3%">Apr</span>
+            </div>
+            <div></div>
+          </div>
+          <div class="r">
+            <div class="l"><b>Epic "Legacy cleanup"</b><span class="t">Done · Oct 1–Nov 30</span></div>
+            <div class="k"><i class="bar s" style="left: 0; width: 28.4%; --x: var(--c); --y: var(--n)"></i></div>
+            <div class="v">striped<span class="why">Done, but no story was started</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Remove v1 API"<span class="t">To Do · Oct 1–Oct 31</span></div>
+            <div class="k"><i class="bar" style="left: 0; width: 14.7%; background: var(--n)"></i></div>
+            <div class="v">To Do<span class="why">gray, in the past</span></div>
+          </div>
+          <div class="r">
+            <div class="l">Story "Drop old tables"<span class="t">To Do · Nov 1–Nov 30</span></div>
+            <div class="k"><i class="bar" style="left: 14.7%; width: 13.7%; background: var(--n)"></i></div>
+            <div class="v">To Do<span class="why">gray, in the past</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

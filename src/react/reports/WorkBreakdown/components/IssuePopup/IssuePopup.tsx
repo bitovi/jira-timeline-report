@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Popper } from '@atlaskit/popper';
 import type { IssueOrRelease } from '../../types';
 import { buildIssuePopupViewModel, buildExploreUrl } from '../../helpers';
+import { useColorBy } from '../../../shared/timeline/helpers/ColorByContext';
 
 export interface IssuePopupProps {
   /** The issue whose rollup status/dates are shown. */
@@ -37,7 +38,8 @@ export const IssuePopup: React.FC<IssuePopupProps> = ({ issue, anchorEl, onClose
     };
   }, [anchorEl, onClose]);
 
-  const vm = buildIssuePopupViewModel(issue);
+  const colorBy = useColorBy();
+  const vm = buildIssuePopupViewModel(issue, colorBy);
   const exploreUrl = buildExploreUrl(window.location.href, issue.key);
   const issueTypeLabel = issue.type?.toLowerCase() ?? 'issue';
   const hasNoRollupData = vm.workTypeRows.every((row) => !row.hasWork) && !vm.dateRangeLabel;

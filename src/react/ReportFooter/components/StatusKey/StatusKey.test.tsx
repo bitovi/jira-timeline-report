@@ -10,7 +10,7 @@ import StatusKey from './StatusKey';
 import { StorageProvider } from '../../../services/storage';
 import { defaultTheme } from '../../../../jira/theme';
 
-const renderWithWrappers = () => {
+const renderWithWrappers = (colorBy?: 'dates' | 'jira') => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   const storage = {
@@ -23,7 +23,7 @@ const renderWithWrappers = () => {
     <Suspense fallback="loading">
       <StorageProvider storage={storage as ComponentProps<typeof StorageProvider>['storage']}>
         <QueryClientProvider client={queryClient}>
-          <StatusKey />
+          <StatusKey colorBy={colorBy} />
         </QueryClientProvider>
       </StorageProvider>
     </Suspense>,
@@ -47,5 +47,22 @@ describe('StatusKey', () => {
 
     // The Section background is themeable but is not a status, so it must not appear as a key.
     expect(screen.queryByText('Section')).not.toBeInTheDocument();
+  });
+
+  it('uses Jira status labels and adds the striped item in Jira mode', async () => {
+    renderWithWrappers('jira');
+
+    expect(await screen.findByText('Done')).toBeInTheDocument();
+    expect(screen.getByText('In Progress')).toBeInTheDocument();
+    expect(screen.getByText('To Do')).toBeInTheDocument();
+    expect(screen.getByText('Parent and children disagree')).toBeInTheDocument();
+    expect(screen.queryByText('Complete')).not.toBeInTheDocument();
+  });
+
+  it('has no striped item in Dates mode', async () => {
+    renderWithWrappers('dates');
+
+    await screen.findByText('Complete');
+    expect(screen.queryByText('Parent and children disagree')).not.toBeInTheDocument();
   });
 });

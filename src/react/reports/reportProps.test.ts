@@ -32,6 +32,7 @@ const SHELL_PROP_KEYS_AT_EXTRACTION = [
   'dateRangeEndObs',
   'primaryIssueTypeObs',
   'breakdownObs',
+  'colorByObs',
   'showPercentCompleteObs',
   'tableColumnsObs',
   'tableSortColumnObs',

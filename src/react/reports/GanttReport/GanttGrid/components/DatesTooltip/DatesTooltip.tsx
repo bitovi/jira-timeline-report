@@ -64,6 +64,24 @@ export const DatesTooltip: React.FC<DatesTooltipProps> = ({ data, children }) =>
                   {data.durationPill && <Pill>{data.durationPill}</Pill>}
                   {data.endPill && <Pill>{data.endPill}</Pill>}
                 </div>
+                {data.note && (
+                  <div
+                    className="mx-1 mb-1 max-w-xs text-xs rounded-[3px] text-white bg-neutral-801 py-1 px-1.5"
+                    data-testid="dates-tooltip-note"
+                  >
+                    <p>{data.note.message}</p>
+                    {data.note.items.length > 0 && (
+                      <ul className="list-disc pl-4">
+                        {data.note.items.map((item) => (
+                          <li key={item} className="truncate">
+                            {item}
+                          </li>
+                        ))}
+                        {data.note.more > 0 && <li>+{data.note.more} more</li>}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </Popper>,

@@ -13,6 +13,7 @@ interface MakeIssueOptions {
   parentKey?: string | null;
   projectKey?: string;
   rank?: string | null;
+  jiraColor?: string;
 }
 
 /** Build a minimal issue/release with the fields shared timeline helpers/components read. */
@@ -26,10 +27,11 @@ export const makeIssue = ({
   parentKey = null,
   projectKey = undefined,
   rank = null,
+  jiraColor,
 }: MakeIssueOptions): IssueOrRelease => ({
   key,
   summary,
-  rollupStatuses: { rollup: { status, due, start } },
+  rollupStatuses: { rollup: { status, due, start, ...(jiraColor ? { jiraColor } : {}) } },
   team,
   parentKey,
   projectKey,

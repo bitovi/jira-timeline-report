@@ -12,6 +12,9 @@ interface MakeRollupStatusOptions {
   due?: Date | null;
   issueKeys?: string[];
   lastPeriod?: { start?: Date | null; due?: Date | null } | null;
+  jiraColor?: string;
+  childMismatch?: RollupStatus['childMismatch'];
+  statusFrom?: RollupStatus['statusFrom'];
 }
 
 const makeRollupStatus = ({
@@ -20,7 +23,8 @@ const makeRollupStatus = ({
   due = null,
   issueKeys = [],
   lastPeriod = null,
-}: MakeRollupStatusOptions = {}): RollupStatus => ({ status, start, due, issueKeys, lastPeriod });
+  ...extra
+}: MakeRollupStatusOptions = {}): RollupStatus => ({ status, start, due, issueKeys, lastPeriod, ...extra });
 
 interface MakeIssueOptions {
   key: string;
@@ -45,6 +49,9 @@ interface MakeIssueOptions {
   derivedTiming?: DerivedTimingSlice;
   issueTypeIconUrl?: string;
   workTypeRollups?: Partial<Record<'dev' | 'qa' | 'uat' | 'design', MakeRollupStatusOptions>>;
+  jiraColor?: string;
+  childMismatch?: RollupStatus['childMismatch'];
+  statusFrom?: RollupStatus['statusFrom'];
 }
 
 /** Build a minimal issue/release with the fields the Gantt report reads. */
@@ -70,6 +77,9 @@ export const makeIssue = ({
   issueTypeIconUrl,
   type,
   workTypeRollups = {},
+  jiraColor,
+  childMismatch,
+  statusFrom,
 }: MakeIssueOptions): IssueOrRelease => ({
   key,
   summary,
@@ -82,7 +92,7 @@ export const makeIssue = ({
   names: {},
   rollupDates: { start, due },
   rollupStatuses: {
-    rollup: makeRollupStatus({ status, start, due, lastPeriod }),
+    rollup: makeRollupStatus({ status, start, due, lastPeriod, jiraColor, childMismatch, statusFrom }),
     // When any work-type rollup is provided, fill the absent types with empty placeholders so
     // every lane is reserved in design→dev→qa→uat order (matching the real pipeline, where
     // prepareTimingData always writes `{ issueKeys: [] }` for missing types). This keeps a bar

@@ -1,5 +1,6 @@
 import React from 'react';
 import { specialStatusTextClass } from '../../helpers/status';
+import { getDrawnStatus, useColorBy } from '../../../../shared/timeline/helpers';
 import { IssueTooltip } from '../IssueTooltip';
 import type { GroupHeader } from '../../types';
 
@@ -17,10 +18,10 @@ export interface GroupRowProps {
  * Ports the group-header portion of gantt-grid.js's `view` template.
  */
 export const GroupRow: React.FC<GroupRowProps> = ({ group, gridRow }) => {
+  const colorBy = useColorBy();
+  const status = group.parent ? getDrawnStatus(group.parent.rollupStatuses.rollup, colorBy) : (group.status ?? '');
   const label = (
-    <span className={`font-bold px-1 truncate max-w-96 ${specialStatusTextClass(group.status ?? '')}`}>
-      {group.summary}
-    </span>
+    <span className={`font-bold px-1 truncate max-w-96 ${specialStatusTextClass(status)}`}>{group.summary}</span>
   );
 
   return (

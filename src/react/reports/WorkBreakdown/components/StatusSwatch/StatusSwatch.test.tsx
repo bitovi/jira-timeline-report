@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, test, expect } from 'vitest';
 import { StatusSwatch } from './StatusSwatch';
+import { ColorByProvider } from '../../../shared/timeline/helpers/ColorByContext';
 
 describe('StatusSwatch', () => {
   test('na → blank outline with "no work" label', () => {
@@ -15,6 +16,17 @@ describe('StatusSwatch', () => {
     render(<StatusSwatch state="nodate" />);
     const swatch = screen.getByLabelText('Work exists, no dates');
     expect(swatch.className).toContain('color-text-and-bg-unknown');
+    expect(swatch.textContent).toBe('∅');
+  });
+
+  test('colored nodate (Jira mode) → ∅ glyph on the Jira color', () => {
+    render(
+      <ColorByProvider colorBy="jira">
+        <StatusSwatch state="nodate:ontrack" />
+      </ColorByProvider>,
+    );
+    const swatch = screen.getByLabelText('In Progress, no dates');
+    expect(swatch.className).toContain('color-text-and-bg-ontrack');
     expect(swatch.textContent).toBe('∅');
   });
 

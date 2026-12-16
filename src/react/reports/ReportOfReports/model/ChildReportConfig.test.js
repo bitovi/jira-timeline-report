@@ -134,6 +134,9 @@ describe('ChildReportConfig', () => {
       expect(childConfig('roundTo=fortnight').roundTo).toBe('day');
       expect(childConfig('primaryReportType=due').primaryReportType).toBe('due');
       expect(childConfig('primaryReportType=nonsense').primaryReportType).toBe('start-due');
+      expect(childConfig('colorBy=jira').colorBy).toBe('jira');
+      expect(childConfig('colorBy=nonsense').colorBy).toBe('dates');
+      expect(childConfig('').colorBy).toBe('dates');
     });
 
     it('parses timingCalculations into its hierarchy-type map', () => {
@@ -466,6 +469,7 @@ describe('ChildReportConfig', () => {
       compareTo: '1296000',
       roundTo: 'week',
       primaryReportBreakdown: 'true',
+      colorBy: 'jira',
       showPercentComplete: 'false',
       uncertaintyWeight: '80',
       selectedStartDate: '2026-06-01T00:00:00.000Z',

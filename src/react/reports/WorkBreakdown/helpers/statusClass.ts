@@ -1,3 +1,5 @@
+import type { ColorBy } from '../../shared/timeline/helpers/status';
+
 /**
  * Map rollup statuses to their app color classes and human labels.
  *
@@ -47,8 +49,16 @@ const statusLabels: Record<string, string> = {
   unknown: 'No dates',
 };
 
-/** Map a rollup status to its human-readable label, falling back to the raw status. */
-export const getStatusLabel = (status: string): string => statusLabels[status] ?? status;
+/** In Jira status mode the three base colors describe Jira's status categories. */
+const jiraStatusLabels: Record<string, string> = {
+  complete: 'Done',
+  ontrack: 'In Progress',
+  notstarted: 'To Do',
+};
+
+/** Map a status key to its human-readable label for the given mode, falling back to the raw status. */
+export const getStatusLabel = (status: string, colorBy: ColorBy = 'dates'): string =>
+  (colorBy === 'jira' ? jiraStatusLabels[status] : undefined) ?? statusLabels[status] ?? status;
 
 /** Preferred legend display order for statuses. */
 export const STATUS_LEGEND_ORDER = [

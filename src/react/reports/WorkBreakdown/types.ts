@@ -50,6 +50,10 @@ export interface DateDrivenBy {
 /** The rolled-up status/dates for a single work type on an issue. */
 export interface WorkTypeRollup {
   status?: string;
+  /** The color drawn in "Color by: Jira status" mode. */
+  jiraColor?: string;
+  /** Jira mode's lane membership, when it counts undated issues the timing `issueKeys` leave out. */
+  jiraIssueKeys?: string[];
   due?: Date | null;
   start?: Date | null;
   issueKeys?: string[];
@@ -62,6 +66,8 @@ export interface WorkTypeRollup {
 /** The overall rolled-up status/dates for an issue. */
 export interface RollupStatus {
   status: string;
+  /** The color drawn in "Color by: Jira status" mode. */
+  jiraColor?: string;
   due?: Date | null;
   start?: Date | null;
   lastPeriod?: LastPeriod | null;
@@ -111,7 +117,8 @@ export type Density = 'light' | 'medium' | 'high' | 'absurd';
 /**
  * A single matrix cell's state:
  * - `'na'` — the issue has no work of this type (blank outline swatch).
- * - `'nodate'` — work exists but has no dates (tan ∅ swatch).
+ * - `'nodate'` — work exists but has no dates (tan ∅ swatch). In Jira status mode it carries the
+ *   Jira color as `'nodate:<status>'` (see `noDateCell`).
  * - otherwise — a rollup status string (colored swatch).
  */
 export type CellState = 'na' | 'nodate' | (string & {});

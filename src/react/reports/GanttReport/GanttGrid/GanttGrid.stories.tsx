@@ -64,11 +64,12 @@ interface Args {
   roundTo?: string;
   breakdown?: boolean;
   showPercentComplete?: boolean;
+  colorBy?: 'dates' | 'jira';
 }
 
 const meta: Meta<Args> = {
   title: 'Reports/GanttReport/GanttGrid',
-  render: ({ primaryIssues, allIssues, groupBy, roundTo, breakdown, showPercentComplete }) => (
+  render: ({ primaryIssues, allIssues, groupBy, roundTo, breakdown, showPercentComplete, colorBy }) => (
     <GanttGrid
       primaryIssuesOrReleasesObs={obs(primaryIssues)}
       allIssuesOrReleasesObs={obs(allIssues ?? primaryIssues)}
@@ -77,6 +78,7 @@ const meta: Meta<Args> = {
       roundToObs={obs(roundTo ?? 'day')}
       breakdownObs={obs(breakdown ?? false)}
       showPercentCompleteObs={obs(showPercentComplete ?? false)}
+      colorByObs={obs(colorBy ?? 'dates')}
     />
   ),
 };
@@ -270,4 +272,188 @@ export const WithShadowBar: Story = {
       }),
     ],
   },
+};
+
+/**
+ * Scenarios from spec/047-status-timing-mismatch/proposal-b.md. Each row carries both the Dates-mode
+ * `status` and the Jira-mode `jiraColor`, so the two stories below draw the same data both ways.
+ */
+const story = (key: string, state: 'done' | 'inprogress' | 'todo') => ({
+  key,
+  summary: key,
+  type: 'Story',
+  url: `https://example.atlassian.net/browse/${key}`,
+  state,
+});
+
+const colorByScenarios: IssueOrRelease[] = [
+  makeIssue({
+    key: 'S-1',
+    summary: '1. Epic In Progress, past; stories mixed',
+    type: 'Epic',
+    status: 'complete',
+    jiraColor: 'ontrack',
+    start: daysFromNow(-75),
+    due: daysFromNow(-15),
+  }),
+  makeIssue({
+    key: 'S-2',
+    summary: '2. Epic To Do, future; a story In Progress',
+    type: 'Epic',
+    status: 'notstarted',
+    jiraColor: 'notstarted',
+    start: daysFromNow(48),
+    due: daysFromNow(136),
+    childMismatch: { own: 'todo', children: 'inprogress', issues: [story('S-2a', 'inprogress')] },
+  }),
+  makeIssue({
+    key: 'S-3',
+    summary: '3. Epic In Progress, future; stories To Do (kickoff)',
+    type: 'Epic',
+    status: 'notstarted',
+    jiraColor: 'ontrack',
+    start: daysFromNow(48),
+    due: daysFromNow(136),
+  }),
+  makeIssue({
+    key: 'S-4',
+    summary: '4. "Payment form" In Progress, due in the past',
+    type: 'Story',
+    status: 'complete',
+    jiraColor: 'ontrack',
+    start: daysFromNow(-60),
+    due: daysFromNow(-15),
+  }),
+  makeIssue({
+    key: 'S-5',
+    summary: '5. Epic Done, past; a story In Progress',
+    type: 'Epic',
+    status: 'complete',
+    jiraColor: 'complete',
+    start: daysFromNow(-75),
+    due: daysFromNow(-30),
+    childMismatch: { own: 'done', children: 'inprogress', issues: [story('S-5a', 'inprogress')] },
+  }),
+  makeIssue({
+    key: 'S-6',
+    summary: '6. Epic In Progress + blocked',
+    type: 'Epic',
+    status: 'blocked',
+    jiraColor: 'blocked',
+    start: daysFromNow(-75),
+    due: daysFromNow(-15),
+  }),
+  makeIssue({
+    key: 'S-7',
+    summary: '7. Story In Progress, due date pulled in',
+    type: 'Story',
+    status: 'ahead',
+    jiraColor: 'ahead',
+    start: daysFromNow(21),
+    due: daysFromNow(62),
+  }),
+  makeIssue({
+    key: 'S-9',
+    summary: '9. Epic Done, spans today; a story In Progress',
+    type: 'Epic',
+    status: 'complete',
+    jiraColor: 'complete',
+    start: daysFromNow(-44),
+    due: daysFromNow(47),
+    childMismatch: { own: 'done', children: 'inprogress', issues: [story('S-9a', 'inprogress')] },
+  }),
+  makeIssue({
+    key: 'S-10',
+    summary: '10. Epic To Do, future; one story Done, one To Do',
+    type: 'Epic',
+    status: 'notstarted',
+    jiraColor: 'notstarted',
+    start: daysFromNow(48),
+    due: daysFromNow(136),
+    childMismatch: { own: 'todo', children: 'inprogress', issues: [story('S-10a', 'done')] },
+  }),
+  makeIssue({
+    key: 'S-11',
+    summary: '11. Epic To Do, every story Done',
+    type: 'Epic',
+    status: 'complete',
+    jiraColor: 'notstarted',
+    start: daysFromNow(-60),
+    due: daysFromNow(-20),
+    childMismatch: { own: 'todo', children: 'done', issues: [story('S-11a', 'done')] },
+  }),
+  makeIssue({
+    key: 'S-12',
+    summary: '12. Epic Done, every story To Do',
+    type: 'Epic',
+    status: 'complete',
+    jiraColor: 'complete',
+    start: daysFromNow(20),
+    due: daysFromNow(80),
+    childMismatch: { own: 'done', children: 'todo', issues: [story('S-12a', 'todo')] },
+  }),
+  makeIssue({
+    key: 'S-13',
+    summary: 'Past-due circle: Epic Done, a story still open',
+    type: 'Epic',
+    status: 'complete',
+    jiraColor: 'complete',
+    start: daysFromNow(-400),
+    due: daysFromNow(-300),
+    childMismatch: { own: 'done', children: 'inprogress', issues: [story('S-13a', 'inprogress')] },
+  }),
+];
+
+/** Proposal B scenarios colored by dates (today's behavior). */
+export const ColorByDates: Story = {
+  args: { primaryIssues: colorByScenarios, colorBy: 'dates' },
+};
+
+/** The same scenarios colored by Jira status, with stripes where parent and children disagree. */
+export const ColorByJiraStatus: Story = {
+  args: { primaryIssues: colorByScenarios, colorBy: 'jira' },
+};
+
+const lane = (status: string, jiraColor: string, start: number, due: number) => ({
+  status,
+  jiraColor,
+  start: daysFromNow(start),
+  due: daysFromNow(due),
+  issueKeys: ['L-1'],
+});
+
+const colorByLaneScenarios: IssueOrRelease[] = [
+  makeIssue({
+    key: 'L-8a',
+    summary: '8a. dev all Done (past), QA a story In Progress',
+    start: daysFromNow(-60),
+    due: daysFromNow(30),
+    workTypeRollups: { dev: lane('complete', 'complete', -60, -10), qa: lane('ontrack', 'ontrack', -10, 30) },
+  }),
+  makeIssue({
+    key: 'L-8b',
+    summary: '8b. dev past, one dev story still In Progress',
+    start: daysFromNow(-60),
+    due: daysFromNow(30),
+    workTypeRollups: { dev: lane('complete', 'ontrack', -60, -10), qa: lane('ontrack', 'ontrack', -10, 30) },
+  }),
+  makeIssue({
+    key: 'L-8c',
+    summary: '8c. Epic In Progress, every story Done, past',
+    start: daysFromNow(-60),
+    due: daysFromNow(-10),
+    jiraColor: 'ontrack',
+    childMismatch: { own: 'inprogress', children: 'done', issues: [] },
+    workTypeRollups: { dev: lane('complete', 'complete', -60, -30), qa: lane('complete', 'complete', -30, -10) },
+  }),
+];
+
+/** Breakdown lanes colored by dates. */
+export const ColorByDatesBreakdown: Story = {
+  args: { primaryIssues: colorByLaneScenarios, breakdown: true, colorBy: 'dates' },
+};
+
+/** Breakdown lanes colored by their stories' combined Jira status. Lanes are never striped. */
+export const ColorByJiraStatusBreakdown: Story = {
+  args: { primaryIssues: colorByLaneScenarios, breakdown: true, colorBy: 'jira' },
 };

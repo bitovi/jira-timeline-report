@@ -13,6 +13,8 @@ export interface IssueOrRelease {
   rollupStatuses: {
     rollup: {
       status: string;
+      /** The color drawn in "Color by: Jira status" mode. */
+      jiraColor?: string;
       due?: Date | null;
       start?: Date | null;
     };
