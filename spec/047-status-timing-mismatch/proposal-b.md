@@ -32,7 +32,7 @@ Once this has been rolled out and tested, the default switches to **Jira status*
 | Jira mode: dates                | Position only. A past-due In Progress item is a blue bar left of the today line, with no stripe.                               |
 | Jira mode: stripes              | When the item's own status disagrees with its children's combined state (table below). Gantt only.                             |
 | In Progress, all children To Do | Normal (kickoff): solid blue.                                                                                                  |
-| Blocked / Warning               | Stay solid, as in Proposal A.                                                                                                  |
+| Overridden colors               | Blocked, Warning, Behind, Ahead and New bars stay solid. Only Done/In Progress/To Do stripe.                                   |
 | Lanes                           | Colored by their stories' combined state (Done / In Progress / To Do), with the same overrides. No stripes.                    |
 | Releases                        | No status of their own: colored by their issues' combined state. No stripes.                                                   |
 | Filters                         | Unchanged. Color by only affects how bars are drawn; `status` and the Rollup Status filter keep today's meaning in both modes. |
@@ -78,9 +78,9 @@ bar's color with the children's color.
 | **In Progress**           | solid blue (kickoff)     | solid blue               | **striped blue + green** |
 | **Done**                  | **striped green + gray** | **striped green + blue** | solid green              |
 
-- Blocked and Warning bars stay solid. The tooltip still explains the disagreement.
-- When Behind, Ahead or New overrides the base color, the stripe uses that color with the children's
-  color. Ahead (teal) with blue is hard to tell apart; it's rare and accepted, as in Proposal A.
+- Only the three base colors stripe. A bar whose color is an override (Blocked, Warning, Behind,
+  Ahead or New) stays solid, so stripes are always two of green, blue and gray. The tooltip still
+  explains the disagreement.
 
 ## Scenarios
 

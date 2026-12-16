@@ -59,6 +59,7 @@ export const getStatusLabel = (status: string, colorBy: ColorBy = 'dates'): stri
   (colorBy === 'jira' ? jiraStatusLabels[status] : undefined) ?? statusLabels[status] ?? status;
 
 const workStateColor = { done: 'complete', inprogress: 'ontrack', todo: 'notstarted' } as const;
+const STRIPED_COLORS = new Set<string>(Object.values(workStateColor));
 
 export interface StripeSource {
   jiraColor?: string;
@@ -68,7 +69,8 @@ export interface StripeSource {
 /**
  * The striped look for an item whose own Jira status disagrees with its children's: the bar's
  * color alternating with the children's. `null` when the bar stays solid — Dates mode, no
- * disagreement, or a Blocked/Warning bar. `thin` is the tighter pattern for small shapes.
+ * disagreement, or a bar whose color is an override
+ * (Blocked, Warning, Behind, Ahead, New). `thin` is the tighter pattern for small shapes.
  */
 export function getStripeStyle(
   work: StripeSource | null | undefined,
@@ -76,7 +78,8 @@ export function getStripeStyle(
   { thin = false }: { thin?: boolean } = {},
 ): { className: string; style: CSSProperties } | null {
   if (colorBy !== 'jira' || !work?.childMismatch || !work.jiraColor) return null;
-  if (work.jiraColor === 'blocked' || work.jiraColor === 'warning') return null;
+  // Only the three base colors stripe; any override (Blocked, Warning, Behind, Ahead, New) stays solid.
+  if (!STRIPED_COLORS.has(work.jiraColor)) return null;
   return {
     className: thin ? 'status-mismatch-thin' : 'status-mismatch',
     style: {

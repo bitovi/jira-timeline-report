@@ -67,10 +67,13 @@ describe('getStripeStyle', () => {
     expect(getStripeStyle(striped, 'jira', { thin: true })?.className).toBe('status-mismatch-thin');
   });
 
-  test('stays solid in Dates mode, without a mismatch, and for Blocked or Warning', () => {
+  test('stays solid in Dates mode, without a mismatch, and for any override color', () => {
     expect(getStripeStyle(striped, 'dates')).toBeNull();
     expect(getStripeStyle({ jiraColor: 'ontrack' }, 'jira')).toBeNull();
     expect(getStripeStyle({ ...striped, jiraColor: 'blocked' }, 'jira')).toBeNull();
     expect(getStripeStyle({ ...striped, jiraColor: 'warning' }, 'jira')).toBeNull();
+    expect(getStripeStyle({ ...striped, jiraColor: 'behind' }, 'jira')).toBeNull();
+    expect(getStripeStyle({ ...striped, jiraColor: 'ahead' }, 'jira')).toBeNull();
+    expect(getStripeStyle({ ...striped, jiraColor: 'new' }, 'jira')).toBeNull();
   });
 });
