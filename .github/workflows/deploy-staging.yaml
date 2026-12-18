@@ -172,8 +172,10 @@ jobs:
         run: forge deploy -e staging --non-interactive --approve MAJOR_VERSION_RULE
 
       # Minor versions apply on their own; this is what carries a major version onto the site.
+      # `--confirm-scopes` accepts new scopes without a prompt (staging only, like `--approve` above): with
+      # `--non-interactive` alone, a release that adds a scope (spec/045's `read:avatar:jira`) can't be confirmed.
       - name: Upgrade installation
-        run: forge install --upgrade -e staging --site bitovi-training.atlassian.net --product jira --non-interactive
+        run: forge install --upgrade -e staging --site bitovi-training.atlassian.net --product jira --non-interactive --confirm-scopes
 
   Sentry-Release-Backend:
     needs: Deploy-Auth-Server
