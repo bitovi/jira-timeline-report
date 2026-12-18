@@ -1,6 +1,5 @@
 import type { FC } from 'react';
 import type { CanObservable } from '../../hooks/useCanObservable';
-import type { Host } from '../../../jira-oidc-helpers/types';
 import type { RollupLevelAndCalculation } from '../../../jira/shared/types';
 import type { WorkerReportContext } from '../../../report-sdk/types';
 
@@ -30,8 +29,6 @@ export interface CustomReportProps {
   compareToObs?: CanObservable<number | undefined>;
   /** For the context's `baseUrl`. */
   serverInfoPromise?: Promise<{ baseUrl: string }>;
-  /** Where the app runs. */
-  host?: Host;
 }
 
 const NONE = (value as any).with(undefined) as CanObservable<undefined>;
@@ -92,21 +89,10 @@ const useRawIssues = (requestData: RawIssuesRequestData | undefined): unknown[] 
  * and the report's settings as its context, again whenever either changes.
  */
 export const CustomReport: FC<CustomReportProps> = (props) => {
-  const { rawIssuesRequestDataObs, savedReportIdObs, host } = props;
+  const { rawIssuesRequestDataObs, savedReportIdObs } = props;
   const reportId = useCanObservable(savedReportIdObs);
   const issues = useRawIssues(useCanObservable(rawIssuesRequestDataObs));
   const context = useReportContext(props);
-
-  // Forge's CSP blocks the report's inline scripts until the manifest allows them (spec/045 §3.7):
-  // the file would only show a blank frame.
-  if (host === 'forge') {
-    return (
-      <SectionMessage title="Custom reports aren't available in the Jira app yet">
-        This report runs a <code>{REPORT_FILENAME}</code>, which the Jira app can't do yet. Open it in the web version
-        of Status Reports instead.
-      </SectionMessage>
-    );
-  }
 
   if (!reportId) {
     return (

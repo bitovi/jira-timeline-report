@@ -88,7 +88,16 @@ permissions:
     # Forge's own Key-Value Store, reached only from the `storage-resolver` function.
     # See src/forge-resolver/index.ts.
     - storage:app
+    # Issue-type and priority icons for custom reports (spec/045 § 0 rows 5 and 14): the app fetches them with
+    # `requestJira` and hands the custom report frame the bytes.
+    - read:avatar:jira
   content:
+    scripts:
+      # Custom reports (spec/045 § 0 row 5): the sandboxed `report-frame.html` starts each report as a `blob:`
+      # worker. Forge's CSP sets no `worker-src`, so workers fall back to `script-src`. Not `unsafe-inline`: no inline
+      # script runs anywhere. The frame's own <meta> CSP narrows this again (no network for the worker).
+      # Note: changing this line is a MAJOR version, like `styles` below.
+      - 'blob:'
     styles:
       # Atlaskit is Emotion-based and injects <style> tags at runtime.
       # Note: changing this line is a MAJOR version — CSP options count, not just scopes.

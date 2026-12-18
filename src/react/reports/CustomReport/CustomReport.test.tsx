@@ -76,20 +76,4 @@ describe('<CustomReport>', () => {
     expect(screen.getByText(/Iframe reports aren't supported/)).toBeInTheDocument();
     expect(screen.queryByTestId('worker')).not.toBeInTheDocument();
   });
-
-  // Forge's CSP blocks the report's inline scripts until the manifest allows them (spec/045 §3.7), so
-  // the file would only show a blank frame there.
-  it('says custom reports are not available yet in the Jira app, without loading the file', () => {
-    file = { kind: 'no-file', issueKey: 'RPT-7' };
-    render(
-      <CustomReport
-        host="forge"
-        savedReportIdObs={(value as any).with('r1')}
-        rawIssuesRequestDataObs={(value as any).with({ issuesPromise: Promise.resolve([]) })}
-      />,
-    );
-
-    expect(screen.getByText("Custom reports aren't available in the Jira app yet")).toBeInTheDocument();
-    expect(screen.queryByText('Attach a report.html')).not.toBeInTheDocument();
-  });
 });

@@ -32,12 +32,7 @@ const CustomReportWrapper: FC<CustomReportProps> = (props) => (
     >
       <QueryClientProvider client={queryClient}>
         <JiraProvider jira={routeData.jiraHelpers}>
-          <CustomReport
-            {...props}
-            compareToObs={compareToObs}
-            serverInfoPromise={routeData.serverInfoPromise}
-            host={routeData.jiraHelpers?.host}
-          />
+          <CustomReport {...props} compareToObs={compareToObs} serverInfoPromise={routeData.serverInfoPromise} />
         </JiraProvider>
       </QueryClientProvider>
     </ErrorBoundary>
