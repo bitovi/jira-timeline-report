@@ -3,6 +3,7 @@
 **Source of truth** for what a worker custom report can and can't do. For the shelved iframe reports, and the parts
 both modes share (Reports space, `report.html`, newest file wins), see [custom-reports-iframe.md](./custom-reports-iframe.md).
 Supported browsers are **not** shared: see [Where it runs](#where-it-runs).
+Writing one? Start with [custom-reports-authoring.md](./custom-reports-authoring.md).
 
 > Changing any behavior below? Update this page in the same change. Agents: use the
 > `keeping-custom-report-docs-current` skill. The tables marked "checked" are compared with the code by
