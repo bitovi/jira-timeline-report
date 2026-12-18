@@ -278,23 +278,26 @@ hosts Forge's header allows (the Jira site, `api.atlassian.com`, Forge's CDN). W
 - `permissions.content.scripts: ['blob:']` in `manifest.yml`. Forge's header sets no `worker-src`, so the worker falls
   back to `script-src`, which has no `blob:` without it. Not `unsafe-inline`: no inline script runs anywhere.
 - Forge's header allows `frame-src 'self'`, so the app can frame `report-frame.html` from its own bundle.
-- `read:avatar:jira` in the manifest, for the issue-type and priority icons (🔜 icons aren't drawn yet).
-- The new scope and the CSP change each make a **major version** of the app: each site's admin has to accept the
-  upgrade.
+- No new scope. Icons (🔜) will come through `requestJira`, which `read:jira-work` already covers (spec/040); add
+  `read:avatar:jira` only if that turns out not to be enough.
+- The CSP change makes a **major version** of the app: each site's admin has to accept the upgrade.
 
 Checked by hand on 18 Dec 2026, Chrome, a development install on bitovi-training: the example report renders, clicks
-and typing round-trip, the frame fits its content, its origin is `null`, and
-[the hostile example](../spec/045-vibe-coded-reports/examples/hostile-worker-report/report.html) is blocked in all 40
-attempts (fetch, keepalive, `no-cors`, XHR, WebSocket, EventSource, `importScripts`, `new Worker(url)`, a nested
-`blob:` worker; against the Jira site, `api.atlassian.com`, Forge's CDN and an unknown host), with no request answered
-(each fails as `csp`), and its CSS `url()` loads blocked too.
+and typing round-trip, the frame fits its content, and its origin is `null`.
+[The hostile example](../spec/045-vibe-coded-reports/examples/hostile-worker-report/report.html) makes 36 attempts:
+fetch, keepalive, `no-cors`, XHR, WebSocket, EventSource, `importScripts`, `new Worker(url)` and a nested `blob:`
+worker, each against the Jira site, `api.atlassian.com`, Forge's CDN and an unknown host. There were no leaks. 32 were
+blocked with a CSP violation for exactly that URL (`connect-src` or `script-src-elem`), and devtools showed each
+request fail as `csp`. The 4 cross-origin `new Worker(url)` were refused by the browser before CSP applied. Its CSS
+`url()` loads were blocked too. Known gap 1 holds in Forge as well: `importScripts` to the frame's own origin reached
+Forge's CDN (HTTP 422).
 
 ## Known gaps
 
 1. **`importScripts` on the app's own origin.** The worker inherits `script-src 'self'`, so in Chrome and Firefox it can
    `importScripts('https://<app origin>/anything?data=…')`: a request carrying data, but only to our own static host
-   (S3 on the web, Forge's CDN in Forge), never to a server the report's author controls. WebKit refuses it. Other
-   origins are refused everywhere. Tested, and accepted for now.
+   (S3 on the web, Forge's CDN in Forge, where it was seen to arrive), never to a server the report's author controls.
+   WebKit refuses it. Other origins are refused everywhere. Tested, and accepted for now.
 2. **Messages from another window.** The frame accepts messages only from its parent, and the worker isn't a window,
    so the open-tab attack of iframe reports shouldn't apply; no test posts to the frame from a foreign window yet.
 3. **Chrome re-downloads the frame bundle** on every open (above). Small enough today; matters when a kit adds

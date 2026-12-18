@@ -34,6 +34,8 @@ function forgeBuildFacts(): ForgeBuildFacts {
     cwd: __dirname,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    // A sync call blocks the event loop, so vitest's own timeout can't stop a hung child.
+    timeout: 50_000,
   });
   return JSON.parse(out);
 }

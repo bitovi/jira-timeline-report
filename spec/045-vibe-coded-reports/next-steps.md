@@ -30,8 +30,9 @@ What the first slice is:
   so the inherited CSP is enough. Current rules: `docs/custom-reports-iframe.md`, `docs/custom-reports-worker.md`.
 - **Chrome:** no controls bar for `custom`. The "Report ▾" menu offers only "Save changes" / "Reset
   changes" (Sources stay editable); no Copy or Detach.
-- **Forge:** shows "Custom reports aren't available in the Jira app yet" instead of the file, until the
-  manifest allows inline scripts (step 7).
+- **Forge:** worker reports run since 18 Dec 2026 (manifest `content.scripts: 'blob:'`, no inline scripts); see
+  `docs/custom-reports-worker.md` "In the Jira app (Forge)". The old "aren't available in the Jira app yet" guard is
+  gone.
 
 ## 2. Branches
 
