@@ -102,6 +102,7 @@ async function start() {
     frameUrl: '/report-frame.html',
     onError: (error) => message('error', 'The report failed', [error.message]),
     onWarn: (text) => message('warning', 'Dropped by the frame', [text]),
+    onOpen: (url) => window.open(url, '_blank', 'noopener,noreferrer'),
   });
   frame.sendIssues(
     data.issues,

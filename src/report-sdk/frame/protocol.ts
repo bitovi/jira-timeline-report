@@ -17,7 +17,9 @@ export type FrameToApp =
   | { type: 'ready' }
   | { type: 'size'; height: number }
   | { type: 'error'; message: string }
-  | { type: 'warn'; message: string };
+  | { type: 'warn'; message: string }
+  /** The user clicked a link to a work item on the viewer's Jira site (`links.ts`); the app opens it. */
+  | { type: 'open'; url: string };
 
 /** The events the frame forwards from plain elements, when the report listens for them. */
 export const FORWARDED_EVENTS = [

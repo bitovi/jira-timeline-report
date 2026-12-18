@@ -65,6 +65,25 @@ describe('checkAttribute', () => {
   });
 });
 
+describe('checkAttribute: links', () => {
+  const SITE = 'https://acme.atlassian.net';
+
+  it("keeps <a href> to a work item on the viewer's site", () => {
+    expect(checkAttribute('a', 'href', `${SITE}/browse/IMP-1`, SITE)).toBeNull();
+    expect(checkAttribute('A', 'HREF', `${SITE}/browse/IMP-1`, SITE)).toBeNull();
+  });
+
+  it.each([
+    ['a', 'href', 'https://evil.example/browse/IMP-1', SITE],
+    ['a', 'href', `${SITE}/browse/IMP-1?data=x`, SITE],
+    ['a', 'href', `${SITE}/browse/IMP-1`, undefined],
+    ['area', 'href', `${SITE}/browse/IMP-1`, SITE],
+    ['use', 'href', `${SITE}/browse/IMP-1`, SITE],
+  ])('drops <%s %s="%s"> on %s', (tag, name, value, site) => {
+    expect(checkAttribute(tag, name, value, site)).toMatch(/dropped attribute/);
+  });
+});
+
 describe('checkProperty', () => {
   it.each([
     ['input', 'value'],

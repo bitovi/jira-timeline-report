@@ -67,8 +67,8 @@ onIssues((issues, context) => {
 });
 ```
 
-No network, no `eval`/`import()`, plain HTML and CSS, events through `addEventListener`. `href` and `src` are dropped
-today (links and icons are 🔜). The file declaration `{ "bridge": "2", "render": "worker" }` is required; files without
+No network, no `eval`/`import()`, plain HTML and CSS, events through `addEventListener`. Links work only as
+`${context.baseUrl}/browse/KEY` (opened by the app); `src` is dropped today (icons are 🔜). The file declaration `{ "bridge": "2", "render": "worker" }` is required; files without
 it get "Iframe reports aren't supported", bridge-1 files "built for an older preview".
 
 ## Common mistakes

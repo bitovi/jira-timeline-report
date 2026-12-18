@@ -124,4 +124,30 @@ describe('mountWorkerFrame', () => {
     expect(container.contains(frame.iframe)).toBe(false);
     expect(postMessage).not.toHaveBeenCalled();
   });
+
+  it('opens a work-item link the user clicked, after checking it against the context’s site', () => {
+    const onOpen = vi.fn();
+    const { frame, fromFrame, onWarn } = mount({ onOpen });
+    frame.sendIssues([], CONTEXT);
+    fromFrame({ type: 'ready' });
+
+    fromFrame({ type: 'open', url: 'https://example.atlassian.net/browse/IMP-7' });
+    fromFrame({ type: 'open', url: 'https://evil.example/browse/IMP-7' });
+    fromFrame({ type: 'open', url: 'https://example.atlassian.net/browse/IMP-7?leak=1' });
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith('https://example.atlassian.net/browse/IMP-7');
+    expect(onWarn).toHaveBeenCalledWith(expect.stringMatching(/refused to open/));
+  });
+
+  it('opens nothing before it knows the site, or for another window', () => {
+    const onOpen = vi.fn();
+    const { frame, fromFrame } = mount({ onOpen });
+    fromFrame({ type: 'ready' });
+    fromFrame({ type: 'open', url: 'https://example.atlassian.net/browse/IMP-7' });
+    frame.sendIssues([], CONTEXT);
+    fromFrame({ type: 'open', url: 'https://example.atlassian.net/browse/IMP-7' }, window);
+
+    expect(onOpen).not.toHaveBeenCalled();
+  });
 });

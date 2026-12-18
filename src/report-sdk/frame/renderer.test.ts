@@ -23,10 +23,10 @@ const el = (
 ): RemoteElementSerialization => ({ id, type: NODE_TYPE_ELEMENT, element, attributes, children });
 const text = (id: string, data: string): RemoteNodeSerialization => ({ id, type: NODE_TYPE_TEXT, data });
 
-function setup() {
+function setup(linkBase?: string) {
   const root = document.createElement('div');
   const warn = vi.fn();
-  const renderer = createFrameRenderer(root, warn);
+  const renderer = createFrameRenderer(root, warn, { linkBase: () => linkBase });
   const insert = (parent: string, child: RemoteNodeSerialization, index: number) =>
     renderer.connection.mutate([[MUTATION_TYPE_INSERT_CHILD, parent, child, index]]);
   return { root, warn, renderer, insert };
@@ -67,6 +67,33 @@ describe('createFrameRenderer', () => {
     expect(root.innerHTML).toBe('<a title="ok"></a>');
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/href/));
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/onmouseover/));
+  });
+
+  it("keeps an <a href> to a work item on the viewer's Jira site, and drops any other", () => {
+    const { root, warn, renderer, insert } = setup('https://acme.atlassian.net');
+
+    insert(ROOT_ID, el('1', 'a', { href: 'https://acme.atlassian.net/browse/IMP-1' }), 0);
+    insert(ROOT_ID, el('2', 'a', { href: 'https://evil.example/browse/IMP-1' }), 1);
+    renderer.connection.mutate([
+      [
+        MUTATION_TYPE_UPDATE_PROPERTY,
+        '1',
+        'href',
+        'https://acme.atlassian.net/browse/IMP-1?x=1',
+        UPDATE_PROPERTY_TYPE_ATTRIBUTE,
+      ],
+    ]);
+
+    expect(root.innerHTML).toBe('<a href="https://acme.atlassian.net/browse/IMP-1"></a><a></a>');
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/links go only to work items/));
+  });
+
+  it('drops every href until the app has said which Jira site the viewer is on', () => {
+    const { root, insert } = setup();
+
+    insert(ROOT_ID, el('1', 'a', { href: 'https://acme.atlassian.net/browse/IMP-1' }), 0);
+
+    expect(root.innerHTML).toBe('<a></a>');
   });
 
   it('removes attributes and children, and updates text', () => {

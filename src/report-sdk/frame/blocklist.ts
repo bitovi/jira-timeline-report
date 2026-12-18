@@ -10,6 +10,8 @@
  * Documented in docs/custom-reports-worker.md (checked by blocklist.docs.test.ts); update it with any change here.
  */
 
+import { jiraLink } from './links';
+
 /** Elements that run code, load other documents or change how the page resolves URLs. */
 export const BLOCKED_ELEMENTS = [
   'script',
@@ -71,8 +73,11 @@ export function checkElement(tag: string): string | null {
   return null;
 }
 
-/** `null` if the attribute may be set on `tag`; otherwise why it was dropped. */
-export function checkAttribute(tag: string, name: string, value: string): string | null {
+/**
+ * `null` if the attribute may be set on `tag`; otherwise why it was dropped. `linkBase` is the viewer's Jira site,
+ * from the app's context: an `<a href>` to a work item there is kept (see `links.ts`).
+ */
+export function checkAttribute(tag: string, name: string, value: string, linkBase?: string): string | null {
   const attribute = String(name).toLowerCase();
   const element = String(tag).toLowerCase();
   if (!ATTRIBUTE_NAME.test(attribute))
@@ -80,6 +85,10 @@ export function checkAttribute(tag: string, name: string, value: string): string
   if (attribute.startsWith('on'))
     return `dropped attribute "${attribute}" on <${element}>: event handler attributes never run`;
   if (attribute === 'src' && element === 'img' && IMAGE_DATA_URL.test(String(value).trim())) return null;
+  if (attribute === 'href' && element === 'a') {
+    if (jiraLink(value, linkBase)) return null;
+    return `dropped attribute "href" on <a>: links go only to work items on this Jira site (…/browse/KEY), as text otherwise`;
+  }
   if (BLOCKED_ATTRIBUTE_SET.has(attribute)) return `dropped attribute "${attribute}" on <${element}>`;
   if (JAVASCRIPT_URL.test(String(value).replace(STRIPPED_URL_CHARACTERS, ''))) {
     return `dropped attribute "${attribute}" on <${element}>: javascript: URLs never run`;

@@ -12,6 +12,7 @@
  */
 import type { AppToFrame, FrameToApp } from '../frame/protocol';
 import type { WorkerReportContext } from '../types';
+import { jiraLink } from '../frame/links';
 
 /** A guard against a frame that reports absurd heights; the frame has its own guard against growth loops. */
 export const MAX_FRAME_HEIGHT = 50_000;
@@ -24,6 +25,11 @@ export interface WorkerFrameOptions {
   onError?: (error: Error) => void;
   /** Something the report drew was dropped, or similar author-facing notes. */
   onWarn?: (message: string) => void;
+  /**
+   * Opens a work-item link the user clicked in the report. Only called with a URL that passes `jiraLink` for the
+   * context's `baseUrl`, checked here again whatever the frame says.
+   */
+  onOpen?: (url: string) => void;
   /** How long to wait for the frame to say it is ready. */
   timeoutMs?: number;
 }
@@ -37,7 +43,7 @@ export interface MountedWorkerFrame {
 
 export function mountWorkerFrame(
   container: HTMLElement,
-  { code, frameUrl, onError = () => {}, onWarn = () => {}, timeoutMs = 10_000 }: WorkerFrameOptions,
+  { code, frameUrl, onError = () => {}, onWarn = () => {}, onOpen = () => {}, timeoutMs = 10_000 }: WorkerFrameOptions,
 ): MountedWorkerFrame {
   const iframe = document.createElement('iframe');
   // No allow-same-origin => opaque origin. And no allow-top-navigation, allow-popups, allow-forms, allow-modals or
@@ -84,6 +90,10 @@ export function mountWorkerFrame(
       onError(new Error(`The report failed: ${String(data.message)}`));
     } else if (data.type === 'warn') {
       onWarn(String(data.message));
+    } else if (data.type === 'open') {
+      const url = jiraLink(data.url, pending?.context.baseUrl);
+      if (url) onOpen(url);
+      else onWarn(`refused to open a link that isn't a work item on this Jira site: ${String(data.url).slice(0, 100)}`);
     }
   };
 

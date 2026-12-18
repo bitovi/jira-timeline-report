@@ -50,8 +50,8 @@ sort) in variables. Types are in `src/report-sdk.d.ts`.
 - ❌ Inline `on…=` attributes, `javascript:` URLs, `<iframe>`, `<svg>` (not yet) are dropped.
 - 🔜 Images: `src` is dropped today, so `<img>` shows nothing. Issue-type and priority icons are planned. Use text,
   CSS shapes or emoji.
-- 🔜 Links: `href` is dropped today, so `<a>` renders as text. Links to the Jira site (`${context.baseUrl}/browse/KEY`)
-  are planned; write them that way now.
+- ✅ Links to work items: `<a href="${context.baseUrl}/browse/KEY">` opens the work item in a new tab. Any other
+  `href` (other sites, queries, other Jira pages) is dropped and the link shows as text.
 - ⚠️ The frame grows to fit the content: don't use `100vh`; give scrolling areas a fixed height.
 - ⚠️ The frame doesn't scroll sideways: wrap wide tables in `<div style="overflow-x: auto">`, or they're cut off.
 - Popups and modals stay inside the report's own area.

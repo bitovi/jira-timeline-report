@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import SectionMessage from '@atlaskit/section-message';
 
 import { mountWorkerFrame } from '../../../report-sdk/host';
+import { openExternal } from '../../../shared/open-external';
 
 /**
  * Where `report-frame.html` is for a build with Vite `base` `base`. The plugin (`vite-plugin-report-frame.ts`) emits it
@@ -44,6 +45,8 @@ export const WorkerReport: FC<WorkerReportProps> = ({ code, issues, context, fra
       frameUrl,
       onError: setError,
       onWarn: (message) => console.warn(`[custom report] ${message}`),
+      // Web: a new tab. Forge: `router.open`, since its iframe can't open windows (shared/open-external.ts).
+      onOpen: openExternal,
     });
     frameRef.current = frame;
     return () => {

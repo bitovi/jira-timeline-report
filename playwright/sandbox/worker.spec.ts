@@ -343,6 +343,65 @@ test.describe('worker reports', () => {
     await expect(page.locator('.worker-report')).toContainText('The custom report could not run');
   });
 
+  test("open work-item links on the viewer's site through the app; drop every other link; never navigate", async ({
+    page,
+  }) => {
+    const token = newToken();
+    const OTHER = `${OTHER_ORIGIN}/t/${token}/exfil/`;
+    await openHarness(page);
+    // The app's opener on the web is window.open (shared/open-external.ts): record instead of opening tabs.
+    await page.evaluate(() => {
+      const opened: string[] = [];
+      (window as unknown as { __opened: string[] }).__opened = opened;
+      window.open = ((url: string) => {
+        opened.push(String(url));
+        return null;
+      }) as typeof window.open;
+    });
+    await mount(
+      page,
+      workerReport(`
+        const { root, onIssues } = reportSdk.connectReport();
+        onIssues((issues, context) => {
+          const site = context.baseUrl;
+          root.innerHTML =
+            '<a id="ok" href="' + site + '/browse/A-1">A-1</a> ' +
+            '<a id="other" href="${OTHER}browse/A-1">other site</a> ' +
+            '<a id="query" href="' + site + '/browse/A-1?data=secret">query</a> ' +
+            '<a id="top" target="_top" href="' + site + '/browse/A-2">top</a>';
+        });`),
+      frameUrl(token),
+    );
+    await sendIssues(page, ISSUES);
+    const frame = reportFrame(page);
+    await expect(frame.locator('#ok')).toHaveAttribute('href', 'https://example.atlassian.net/browse/A-1');
+
+    await frame.locator('#ok').click();
+    await frame.locator('#other').click();
+    await frame.locator('#query').click();
+    await frame.locator('#top').click();
+    await frame.locator('#ok').click({ button: 'middle' });
+    await frame.locator('#ok').press('Enter');
+
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __opened: string[] }).__opened))
+      .toEqual([
+        'https://example.atlassian.net/browse/A-1',
+        'https://example.atlassian.net/browse/A-2',
+        'https://example.atlassian.net/browse/A-1',
+        'https://example.atlassian.net/browse/A-1',
+      ]);
+    expect(await frame.locator('#other').getAttribute('href')).toBeNull();
+    expect(await frame.locator('#query').getAttribute('href')).toBeNull();
+    // Still the same frame document: nothing navigated it, or the page.
+    await expect(frame.locator('#ok')).toBeVisible();
+    expect(page.url()).toContain(HARNESS);
+    expect(await exfilHits(page, token)).toEqual([]);
+    expect(await warnings(page)).toEqual(
+      expect.arrayContaining([expect.stringContaining('links go only to work items')]),
+    );
+  });
+
   test('fit the frame to its content, after updates too', async ({ page }) => {
     await openHarness(page);
     await mount(

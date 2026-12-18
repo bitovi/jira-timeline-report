@@ -38,12 +38,14 @@ export interface FrameRenderer {
 export interface FrameRendererOptions {
   /** Whether a control state the worker computed after forwarded event `seq` is still current for `element`. */
   isCurrent?: (element: Element, seq: number) => boolean;
+  /** The viewer's Jira site, from the app's context, for `<a href>` (see `links.ts`); `undefined` until it's known. */
+  linkBase?: () => string | undefined;
 }
 
 export function createFrameRenderer(
   root: Element,
   warn: (message: string) => void,
-  { isCurrent = () => true }: FrameRendererOptions = {},
+  { isCurrent = () => true, linkBase = () => undefined }: FrameRendererOptions = {},
 ): FrameRenderer {
   const nodes = new Map<string, Node>();
   const ids = new WeakMap<Node, string>();
@@ -80,7 +82,7 @@ export function createFrameRenderer(
       if (element.hasAttribute(name)) element.removeAttribute(name);
       return;
     }
-    const problem = checkAttribute(element.localName, name, String(value));
+    const problem = checkAttribute(element.localName, name, String(value), linkBase());
     if (problem) return report(problem);
     element.setAttribute(name, String(value));
   }

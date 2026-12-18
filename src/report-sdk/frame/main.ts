@@ -10,7 +10,9 @@
  *   own files (`script-src 'self'`: no inline scripts, handlers or `javascript:` URLs), workers only from `blob:`.
  *   A `blob:` worker inherits this policy, so the report's code has no network either (no fetch, XHR, WebSocket,
  *   EventSource, nested workers that can fetch, or cross-origin `importScripts`).
- * - The renderer's blocklist (`blocklist.ts`): no scripts, frames, handlers, URLs or navigation in the output.
+ * - The renderer's blocklist (`blocklist.ts`): no scripts, frames, handlers, URLs or navigation in the output. The one
+ *   exception, `<a href>` to a work item on the viewer's Jira site (`links.ts`), never navigates this page: a click
+ *   becomes an `open` message, and the app checks the URL again before opening it.
  * - Only `parent` may send messages here, and the worker gets exactly one port, which this page owns: the drawing
  *   traffic never reaches the app page.
  *
@@ -23,6 +25,7 @@ import type { AppToFrame, FrameApi, FrameToApp, WorkerApi } from './protocol';
 import { createFrameRenderer } from './renderer';
 import { createEventForwarder } from './events';
 import { createSizeReporter } from './size';
+import { jiraLink } from './links';
 
 const toApp = (message: FrameToApp) => parent.postMessage(message, '*');
 
@@ -36,9 +39,24 @@ function start() {
     console.warn(`[custom report] ${message}`);
     toApp({ type: 'warn', message });
   };
+  // The viewer's Jira site, from the app's context: the only place links may go (`links.ts`).
+  let linkBase: string | undefined;
   const renderer = createFrameRenderer(output, warn, {
     isCurrent: (element, seq) => forwarder.isCurrent(element, seq),
+    linkBase: () => linkBase,
   });
+
+  // The frame never navigates: a click on a link asks the app to open it, after checking it again. Middle clicks too.
+  const openLink = (event: MouseEvent) => {
+    const anchor = event.target instanceof Element ? event.target.closest('a') : null;
+    if (!anchor || !output.contains(anchor)) return;
+    event.preventDefault();
+    if (event.type === 'auxclick' && event.button !== 1) return;
+    const url = jiraLink(anchor.getAttribute('href'), linkBase);
+    if (url) toApp({ type: 'open', url });
+  };
+  output.addEventListener('click', openLink, true);
+  output.addEventListener('auxclick', openLink, true);
 
   let thread: ThreadMessagePort<WorkerApi, FrameApi> | undefined;
   let worker: Worker | undefined;
@@ -94,6 +112,7 @@ function start() {
       startWorker(data.code);
     } else if (data.type === 'issues' && Array.isArray(data.issues)) {
       issues = data;
+      if (typeof data.context?.baseUrl === 'string') linkBase = data.context.baseUrl;
       sendIssues();
     }
   });
