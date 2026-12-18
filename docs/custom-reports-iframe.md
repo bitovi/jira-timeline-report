@@ -92,12 +92,12 @@ The report can't send anything back to the app. Requesting data (a two-way bridg
 The Chrome requirement below is **iframe mode only**. Worker mode is meant to run in every modern browser (see
 [custom-reports-worker.md § Where it runs](./custom-reports-worker.md#where-it-runs)).
 
-| Where                                                                                                       | Status                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Chrome or Edge 158+, web app                                                                                | ✅                                                                                                                     |
-| Firefox, Safari, older Chromium                                                                             | ✅ Refused with "Open this report in Chrome or Edge, version 158 or later" (they can't enforce `Connection-Allowlist`) |
-| Jira app (Forge)                                                                                            | ✅ Refused with "Custom reports aren't available in the Jira app yet"; 🔜 needs the manifest to allow inline scripts   |
-| Before every run, the frame page checks that WebRTC is really cut off, and refuses to run the report if not | ✅                                                                                                                     |
+| Where                                                                                                       | Status                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chrome or Edge 158+, web app                                                                                | ✅                                                                                                                                          |
+| Firefox, Safari, older Chromium                                                                             | ✅ Refused with "Open this report in Chrome or Edge, version 158 or later" (they can't enforce `Connection-Allowlist`)                      |
+| Jira app (Forge)                                                                                            | ✅ Refused like everywhere else ("Iframe reports aren't supported"): Forge can't set the COOP header they need. Worker reports run in Forge |
+| Before every run, the frame page checks that WebRTC is really cut off, and refuses to run the report if not | ✅                                                                                                                                          |
 
 ## Known gap
 
@@ -115,6 +115,6 @@ doesn't have this gap.
 | Frame page headers, stop on navigation | [report-frame.js](../server/report-frame.js)                                                                                                         | [report-frame.test.js](../server/report-frame.test.js), [sandbox.spec.ts](../playwright/sandbox/sandbox.spec.ts)                                                         |
 | Browser check, WebRTC check, mount     | [mount.ts](../src/report-sdk/host/mount.ts)                                                                                                          | [mount.test.ts](../src/report-sdk/host/mount.test.ts), [sandbox.spec.ts](../playwright/sandbox/sandbox.spec.ts)                                                          |
 | Which attachment runs                  | [attachments.ts](../src/report-sdk/host/attachments.ts)                                                                                              | [attachments.test.ts](../src/report-sdk/host/attachments.test.ts)                                                                                                        |
-| Messages, errors, Forge message        | [CustomReport.tsx](../src/react/reports/CustomReport/CustomReport.tsx), [SandboxedReport.tsx](../src/react/reports/CustomReport/SandboxedReport.tsx) | [CustomReport.test.tsx](../src/react/reports/CustomReport/CustomReport.test.tsx), [SandboxedReport.test.tsx](../src/react/reports/CustomReport/SandboxedReport.test.tsx) |
+| Messages, errors                       | [CustomReport.tsx](../src/react/reports/CustomReport/CustomReport.tsx), [SandboxedReport.tsx](../src/react/reports/CustomReport/SandboxedReport.tsx) | [CustomReport.test.tsx](../src/react/reports/CustomReport/CustomReport.test.tsx), [SandboxedReport.test.tsx](../src/react/reports/CustomReport/SandboxedReport.test.tsx) |
 
 Run the sandbox tests with `npm run test:sandbox -- --project=chrome` (no Jira needed).

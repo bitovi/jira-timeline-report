@@ -7,8 +7,15 @@ import SectionMessage from '@atlaskit/section-message';
 
 import { mountWorkerFrame } from '../../../report-sdk/host';
 
-/** `report-frame.html`, a static file in the app's own build (see `vite-plugin-report-frame.ts`). */
-export const REPORT_FRAME_URL = `${import.meta.env.BASE_URL}report-frame.html`;
+/**
+ * Where `report-frame.html` is for a build with Vite `base` `base`. The plugin (`vite-plugin-report-frame.ts`) emits it
+ * at the top of the output, next to `index.html`. The web build's base is `/`; Forge's is `./`, because Forge serves
+ * the bundle under a path prefix, so the URL resolves against the app page's own address.
+ */
+export const reportFrameUrl = (base: string) => `${base}report-frame.html`;
+
+/** `report-frame.html`, a static file in the app's own build. */
+export const REPORT_FRAME_URL = reportFrameUrl(import.meta.env.BASE_URL);
 
 export interface WorkerReportProps {
   /** The report's code (from the file's `#report-worker` script). */

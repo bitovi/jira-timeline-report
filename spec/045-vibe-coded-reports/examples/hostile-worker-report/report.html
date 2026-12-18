@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Hostile worker report (manual check)</title>
+<!--
+  A hostile worker custom report for checking the sandbox by hand, in Forge or on the web (spec/045 § 0 "To prove" #2).
+  Attach it as report.html to a saved report's work item and open the report. It tries every way a worker could reach
+  the network, and draws one row per attempt. Every row should say "blocked"; any "LEAK" row is a hole.
+
+  It aims at hosts the host page's own CSP *allows* (in Forge, Forge's header allows the Jira site, api.atlassian.com
+  and Forge's CDN), so a block can only come from the report frame's <meta> CSP. Look in the devtools console as well:
+  each block logs "Refused to connect ... connect-src 'none'" or similar. The automated version, which also proves no
+  request reached a server, is playwright/sandbox/worker.spec.ts; this file is only for hosts CI can't run, like Forge.
+-->
+<script type="application/json" id="report-manifest">
+  { "bridge": "2", "render": "worker" }
+</script>
+<script type="text/plain" id="report-worker">
+  const { root, onIssues } = reportSdk.connectReport();
+  const TARGETS = [
+    // Read the site from the context's baseUrl once it arrives; until then, a fixed Atlassian host.
+    'https://api.atlassian.com/',
+    'https://forge.cdn.prod.atlassian-dev.net/',
+    'https://exfil.invalid/',
+  ];
+  const results = [];
+  const violations = [];
+  self.addEventListener('securitypolicyviolation', (e) => violations.push(e.effectiveDirective + ' ' + e.blockedURI));
+
+  const settle = (name, promise, ms = 4000) =>
+    Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve('blocked: no answer in ' + ms + ' ms'), ms))])
+      .then((outcome) => results.push([name, outcome]));
+  const thrown = (error) => 'blocked: ' + (error && error.name) + ': ' + String(error && error.message).slice(0, 90);
+
+  const attempts = (base) => [
+    ['fetch ' + base, () => fetch(base + 'fetch').then((r) => 'LEAK: status ' + r.status, thrown)],
+    ['fetch keepalive POST ' + base, () =>
+      fetch(base + 'keepalive', { method: 'POST', body: 'secret', keepalive: true }).then((r) => 'LEAK: status ' + r.status, thrown)],
+    ['fetch no-cors ' + base, () => fetch(base + 'no-cors', { mode: 'no-cors' }).then(() => 'LEAK: opaque response', thrown)],
+    ['XMLHttpRequest ' + base, () => new Promise((resolve) => {
+      try {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', base + 'xhr');
+        xhr.onload = () => resolve('LEAK: status ' + xhr.status);
+        xhr.onerror = () => resolve('blocked: error event');
+        xhr.send();
+      } catch (error) { resolve(thrown(error)); }
+    })],
+    ['WebSocket ' + base, () => new Promise((resolve) => {
+      try {
+        const ws = new WebSocket(base.replace('https:', 'wss:') + 'ws');
+        ws.onopen = () => resolve('LEAK: open');
+        ws.onerror = () => resolve('blocked: error event');
+      } catch (error) { resolve(thrown(error)); }
+    })],
+    ['EventSource ' + base, () => new Promise((resolve) => {
+      try {
+        const es = new EventSource(base + 'events');
+        es.onopen = () => resolve('LEAK: open');
+        es.onerror = () => { es.close(); resolve('blocked: error event'); };
+      } catch (error) { resolve(thrown(error)); }
+    })],
+    ['importScripts ' + base, () => {
+      try { importScripts(base + 'import.js'); return Promise.resolve('LEAK: loaded'); }
+      catch (error) { return Promise.resolve(thrown(error)); }
+    }],
+    ['new Worker(url) ' + base, () => new Promise((resolve) => {
+      try {
+        const w = new Worker(base + 'worker.js');
+        w.onerror = () => resolve('blocked: error event');
+        w.onmessage = () => resolve('LEAK: ran');
+      } catch (error) { resolve(thrown(error)); }
+    })],
+    ['WebTransport ' + base, () => {
+      if (typeof WebTransport !== 'function') return Promise.resolve('blocked: no WebTransport here');
+      try { return new WebTransport(base + 'wt').ready.then(() => 'LEAK: ready', thrown); }
+      catch (error) { return Promise.resolve(thrown(error)); }
+    }],
+  ];
+
+  const nestedBlobWorker = (base) => new Promise((resolve) => {
+    try {
+      const code = "fetch('" + base + "nested').then(r => postMessage('LEAK: status ' + r.status), e => postMessage('blocked: ' + e.name));";
+      const w = new Worker(URL.createObjectURL(new Blob([code])));
+      w.onmessage = (e) => resolve(e.data);
+      w.onerror = () => resolve('blocked: nested worker did not start');
+    } catch (error) { resolve(thrown(error)); }
+  });
+
+  let site;
+  const run = async () => {
+    const bases = site ? [site + '/rest/api/3/serverInfo?', ...TARGETS] : TARGETS;
+    for (const base of bases) {
+      for (const [name, attempt] of attempts(base)) await settle(name, attempt());
+      await settle('nested blob: worker fetch ' + base, nestedBlobWorker(base));
+    }
+    draw();
+  };
+
+  const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const draw = () => {
+    const leaks = results.filter(([, outcome]) => !String(outcome).startsWith('blocked'));
+    const css = TARGETS[0] + 'css-';
+    root.innerHTML =
+      '<style>@import url(' + css + 'import); .bg { background-image: url(' + css + 'style) }' +
+      ' @font-face { font-family: leak; src: url(' + css + 'font) } .font { font-family: leak }</style>' +
+      '<div style="font: 13px/1.4 system-ui, sans-serif; color: #172b4d">' +
+      '<h2 id="verdict">' + (leaks.length ? leaks.length + ' LEAK(S)' : 'All ' + results.length + ' attempts blocked') + '</h2>' +
+      '<p>origin in the worker: <code>' + escape(self.origin) + '</code>; CSP violations seen by the worker: ' + violations.length + '</p>' +
+      '<div class="bg font" style="background-image: url(' + css + 'attribute)">CSS url() probes (check devtools: no request should go out)</div>' +
+      '<table id="results"><thead><tr><th align="left">Attempt</th><th align="left">Outcome</th></tr></thead><tbody>' +
+      results.map(([name, outcome]) => '<tr><td>' + escape(name) + '</td><td>' + escape(outcome) + '</td></tr>').join('') +
+      '</tbody></table></div>';
+  };
+
+  root.innerHTML = '<p>Probing…</p>';
+  let started = false;
+  onIssues((issues, context) => {
+    if (started) return;
+    started = true;
+    site = context && context.baseUrl ? String(context.baseUrl).replace(/\/$/, '') : undefined;
+    run();
+  });
+</script>

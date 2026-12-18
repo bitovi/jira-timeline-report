@@ -46,8 +46,15 @@ plan: `docs/superpowers/plans/2026-12-14-worker-report-frame.md`, tests: `playwr
    (fetch, keepalive, XHR, WebSocket, EventSource, cross-origin `importScripts`, nested `blob:` worker, CSS `url()`;
    control run without the CSP sees each). **Gap, accepted:** `script-src 'self'` lets Chrome and Firefox
    `importScripts` from the frame's own origin (our static host only); WebKit refuses.
-2. Half: on the web, a sandboxed page loads `'self'` classic scripts in all three engines. 🔜 Forge's CDN and
-   `dist-forge/` not tried yet.
+2. ✅ On the web, a sandboxed page loads `'self'` classic scripts in all three engines. ✅ **Forge (18 Dec 2026,
+   Chrome, a development install on bitovi-training):** `report-frame.html` from `dist-forge/` frames inside the Custom
+   UI iframe (Forge's header allows `frame-src 'self'`), loads its `'self'` script from Forge's CDN, has origin `null`,
+   and starts the `blob:` worker with `content.scripts: 'blob:'` in the manifest (Forge's header sets no `worker-src`,
+   so `script-src` decides; not tried without it). The browser applies Forge's header CSP and the frame's `<meta>` CSP
+   together, so the worker's network stays blocked even to hosts Forge allows: all 40 attempts of
+   `examples/hostile-worker-report/report.html` fail as `csp`. The example report renders 51 issues, events round-trip
+   and the frame fits. Not yet: Safari and Firefox inside Jira. Details: docs/custom-reports-worker.md "In the Jira
+   app (Forge)".
 3. ✅ Our own renderer on `createRemoteConnection`, not `DOMRemoteReceiver` (throws on the first disallowed element,
    no attribute-value checks, deprecated) or `RemoteReceiver` (an extra tree to diff).
 4. ✅ 76 KB (26 KB gzipped; SDK 62 KB of it). Firefox and WebKit cache it across opens; Chrome downloads it on every

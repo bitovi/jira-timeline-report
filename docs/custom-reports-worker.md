@@ -258,16 +258,36 @@ What keeps a worker report off the network, in any browser:
   and `import()` would be fetched with CORS, which the opaque origin fails). Report code only ever runs in the worker:
   `worker-src blob:` starts it, while `script-src 'self'` refuses any `blob:` or inline script in the page.
 
-| Browser                                   | Status                                                                                                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chrome, Firefox, Safari (WebKit), web app | ✅ All sandbox tests pass in all three engines. No browser or WebRTC check.                                                                             |
-| Jira app (Forge)                          | ✅ Refused with "Custom reports aren't available in the Jira app yet". 🔜 Next: `report-frame.html` in `dist-forge/`, manifest `content.scripts: blob:` |
+| Browser                                   | Status                                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Chrome, Firefox, Safari (WebKit), web app | ✅ All sandbox tests pass in all three engines. No browser or WebRTC check.                                   |
+| Jira app (Forge)                          | ✅ Runs (checked by hand in Chrome on 18 Dec 2026, see below). Safari and Firefox inside Jira not checked yet |
 
 The frame is `report-frame.html` plus `report-frame.<hash>.js` (76 KB, 26 KB gzipped, of which the injected SDK is
-62 KB), built by [vite-plugin-report-frame.ts](../vite-plugin-report-frame.ts) into the web build and served by the
-dev server. The script's name carries a content hash, so a host can cache it forever. Measured across two opens in one
-tab and after a reload: Firefox and WebKit download it once; **Chrome downloads it on every open** (the opaque-origin
-frame doesn't share the HTTP cache).
+62 KB), built by [vite-plugin-report-frame.ts](../vite-plugin-report-frame.ts) into the web build and the Forge build
+(`dist-forge/`, beside `index.html`) and served by the dev server. The script's name carries a content hash, so a
+host can cache it forever. Measured across two opens in one tab and after a reload: Firefox and WebKit download it
+once; **Chrome downloads it on every open** (the opaque-origin frame doesn't share the HTTP cache).
+
+### In the Jira app (Forge)
+
+Forge serves the frame from the app's own CDN origin, with Forge's own CSP header. The browser applies **both** that
+header and the frame's `<meta>` policy, so a request must pass both: the `<meta>` policy still blocks everything, even
+hosts Forge's header allows (the Jira site, `api.atlassian.com`, Forge's CDN). What the app needs from Forge:
+
+- `permissions.content.scripts: ['blob:']` in `manifest.yml`. Forge's header sets no `worker-src`, so the worker falls
+  back to `script-src`, which has no `blob:` without it. Not `unsafe-inline`: no inline script runs anywhere.
+- Forge's header allows `frame-src 'self'`, so the app can frame `report-frame.html` from its own bundle.
+- `read:avatar:jira` in the manifest, for the issue-type and priority icons (🔜 icons aren't drawn yet).
+- The new scope and the CSP change each make a **major version** of the app: each site's admin has to accept the
+  upgrade.
+
+Checked by hand on 18 Dec 2026, Chrome, a development install on bitovi-training: the example report renders, clicks
+and typing round-trip, the frame fits its content, its origin is `null`, and
+[the hostile example](../spec/045-vibe-coded-reports/examples/hostile-worker-report/report.html) is blocked in all 40
+attempts (fetch, keepalive, `no-cors`, XHR, WebSocket, EventSource, `importScripts`, `new Worker(url)`, a nested
+`blob:` worker; against the Jira site, `api.atlassian.com`, Forge's CDN and an unknown host), with no request answered
+(each fails as `csp`), and its CSS `url()` loads blocked too.
 
 ## Known gaps
 
@@ -281,6 +301,9 @@ frame doesn't share the HTTP cache).
    ~480 KB.
 4. **A committed, already-built report** run by the sandbox tests on every change, to catch a bridge break. The plain
    example and the React 19 report are built from source on each run.
+5. **Forge is checked by hand only.** CI can't log in to Jira, so the Forge checks above aren't automated; the unit test
+   only proves the frame is in the Forge build where the app looks for it. Repeat them with the hostile example after a
+   change to the frame, its CSP or the manifest. Safari and Firefox inside Jira are not checked yet.
 
 ## Enforced by / tested by
 
@@ -294,6 +317,7 @@ frame doesn't share the HTTP cache).
 | File declaration                                 | [declaration.ts](../src/report-sdk/host/declaration.ts)                                                                                                                     | [declaration.test.ts](../src/report-sdk/host/declaration.test.ts), [CustomReport.test.tsx](../src/react/reports/CustomReport/CustomReport.test.tsx)                                                                                                                         |
 | Context                                          | [reportContext.ts](../src/react/reports/CustomReport/reportContext.ts), [CustomReport.tsx](../src/react/reports/CustomReport/CustomReport.tsx)                              | [reportContext.test.ts](../src/react/reports/CustomReport/reportContext.test.ts), [CustomReport.test.tsx](../src/react/reports/CustomReport/CustomReport.test.tsx)                                                                                                          |
 | Injected SDK (fake DOM, shims, `connectReport`)  | [src/report-sdk/worker/](../src/report-sdk/worker/)                                                                                                                         | [style-shim.test.ts](../src/report-sdk/worker/style-shim.test.ts), [form-controls.test.ts](../src/report-sdk/worker/form-controls.test.ts), [worker.spec.ts](../playwright/sandbox/worker.spec.ts)                                                                          |
+| Forge build and manifest                         | [vite.forge.config.ts](../vite.forge.config.ts), [manifest.yml](../manifest.yml) (`content.scripts: 'blob:'`)                                                               | [vite.forge.config.test.ts](../vite.forge.config.test.ts); by hand with [the hostile example](../spec/045-vibe-coded-reports/examples/hostile-worker-report/report.html)                                                                                                    |
 | Feature flag                                     | [reports.ts](../src/configuration/reports.ts)                                                                                                                               | —                                                                                                                                                                                                                                                                           |
 
 Run the sandbox tests with `npm run test:sandbox` (Chromium, Firefox and WebKit; no Jira needed). CI runs
