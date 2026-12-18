@@ -215,12 +215,13 @@ bold and large, `<ul>` has bullets). The frame sets only `body { margin: 0 }`.
 
 ### Size and containment
 
-| Rule                                                                                                                                              | Status |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| The frame fits its content's height (no inner scrollbar), after every update                                                                      | ✅     |
-| Content sized from the frame (`height: 100vh`) grows with it; after 20 quick growths in a row the frame stops growing, scrolls instead, and warns | ✅     |
-| Everything the report draws, `position: fixed`, `<dialog>` and popovers included, stays inside the frame                                          | ✅     |
-| 🔜 Modals over the page: an app-owned modal holding a second frame the report draws into                                                          | 🔜     |
+| Rule                                                                                                                                                         | Status |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| The frame fits its content's height (no inner scrollbar), after every update                                                                                 | ✅     |
+| Content sized from the frame (`height: 100vh`) grows with it; after 20 quick growths in a row the frame stops growing, scrolls instead, and warns            | ✅     |
+| Everything the report draws, `position: fixed`, `<dialog>` and popovers included, stays inside the frame                                                     | ✅     |
+| The frame doesn't scroll sideways: content wider than the frame is cut off. Put wide tables in a box with `overflow-x: auto` (checked in Forge, 18 Dec 2026) | ✅     |
+| 🔜 Modals over the page: an app-owned modal holding a second frame the report draws into                                                                     | 🔜     |
 
 ### Links
 

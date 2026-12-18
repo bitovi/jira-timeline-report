@@ -21,7 +21,8 @@ const STYLE = `
   .cr .muted { color: #6B7280; }
   .cr .bar { background: #1F3A5F; color: #fff; padding: 6px 10px; display: flex; justify-content: space-between; font-size: 12px; }
   .cr .disclaimer { background: #FFF8E1; border: 1px solid #F9A825; padding: 8px 10px; margin: 10px 0; }
-  .cr table { border-collapse: collapse; width: 100%; margin: 4px 0 10px; }
+  .cr .scroll { overflow-x: auto; margin: 4px 0 10px; }
+  .cr table { border-collapse: collapse; width: 100%; }
   .cr th { background: #1F3A5F; color: #fff; font-weight: bold; text-align: left; padding: 4px 6px; border: 1px solid #D1D5DB; }
   .cr td { padding: 4px 6px; border: 1px solid #D1D5DB; vertical-align: top; }
   .cr .group th { background: #E3E8EF; color: #1F2937; text-align: center; }
@@ -109,7 +110,7 @@ function overview(scored: Scored, view: View) {
       .map((id) => `<td style="text-align:center">${passing(id)} of ${total}</td>`)
       .join('') +
     '</tr>';
-  return `<table>${head}${rows}${totals}</table>
+  return `<div class="scroll"><table>${head}${rows}${totals}</table></div>
     <p class="legend">Y = passes · N = fails. ${view.checkpoint2 ? 'Epics Estimated and Dependency Mapping Detected are informational: grey means not yet.' : ''}</p>`;
 }
 
@@ -117,7 +118,7 @@ function checksTable(ws: Workstream, view: View) {
   const row = (n: string, name: string, sub: string, result: CheckResult, info = false) =>
     `<tr><td>${n}</td><td><strong>${name}</strong>${sub ? `<span class="note">${esc(sub)}</span>` : ''}</td>${yn(result, info)}<td>${linkKeys(view, result.why)}</td></tr>`;
   const end = view.config.windowEnd;
-  return `<table><tr><th>#</th><th>Check</th><th>Result</th><th>Detail</th></tr>
+  return `<div class="scroll"><table><tr><th>#</th><th>Check</th><th>Result</th><th>Detail</th></tr>
     ${view.checkpoint2 ? '<tr class="group"><th colspan="4">Checkpoint 1</th></tr>' : ''}
     ${row('1', 'Approved', 'Workstream status Approved or later', ws.check1)}
     ${row('2', 'All Workstream fields filled in', '', ws.check2)}
@@ -131,7 +132,7 @@ function checksTable(ws: Workstream, view: View) {
     ${row('7', 'Epics Estimated', 'Informational, not scored: Story Points, Story Points Median and Story Points Confidence set (each greater than 0)', ws.check7, true)}
     ${row('', 'Dependency Mapping Detected', 'Informational, not scored: any Blocks link on an in-window epic', ws.dep, true)}`
         : ''
-    }</table>`;
+    }</table></div>`;
 }
 
 const epicsCell = (child: Child) => {
@@ -167,17 +168,17 @@ function childTables(ws: Workstream, view: View) {
     )
     .join('');
   const incrementTable = increments.length
-    ? `<table><tr><th>Increment</th><th>Summary</th><th>Leads</th><th>Dates</th><th>Solution</th><th>KPI Target</th><th>Status</th><th>Teams &amp; People</th><th>Problem</th><th>Out of Scope</th><th>Non-Functional Requirements (opt.)</th><th>Considerations (opt.)</th>${epicsHead}</tr>${incrementRows}</table>`
+    ? `<div class="scroll"><table><tr><th>Increment</th><th>Summary</th><th>Leads</th><th>Dates</th><th>Solution</th><th>KPI Target</th><th>Status</th><th>Teams &amp; People</th><th>Problem</th><th>Out of Scope</th><th>Non-Functional Requirements (opt.)</th><th>Considerations (opt.)</th>${epicsHead}</tr>${incrementRows}</table></div>`
     : '<p class="muted">No active Increments overlap the next 3 months.</p>';
   const milestoneTable = milestones.length
     ? `<h3>Milestones</h3>
       <p class="legend">Milestones are scored on Dates and Solution only (Check 4). Dates = Target Start and Target End set, End after Start. Solution = Details → Solution filled in. Status = Jira status, context only (not scored).</p>
-      <table><tr><th>Milestone</th><th>Summary</th><th>Dates</th><th>Solution</th><th>Status</th>${epicsHead}</tr>${milestones
+      <div class="scroll"><table><tr><th>Milestone</th><th>Summary</th><th>Dates</th><th>Solution</th><th>Status</th>${epicsHead}</tr>${milestones
         .map(
           (child) =>
             `<tr><td>${link(view, child.key)}</td><td>${esc(child.summary)}</td>${criterionCell(child.checks.I10)}${criterionCell(child.checks.I5)}<td class="info">${esc(child.status)}</td>${view.checkpoint2 ? epicsCell(child) : ''}</tr>`,
         )
-        .join('')}</table>`
+        .join('')}</table></div>`
     : '';
   return `<h3>Increments &amp; Milestones under review</h3>
     <h3>Increments</h3>
@@ -228,7 +229,7 @@ function gapGrid(ws: Workstream, view: View) {
     })
     .join('');
   return `<h3>Epic gaps by Increment &amp; Milestone (only items with gaps)</h3>
-    ${rows.length ? `<table>${head}${body}</table>` : '<p class="muted">All in-window epics are complete.</p>'}
+    ${rows.length ? `<div class="scroll"><table>${head}${body}</table></div>` : '<p class="muted">All in-window epics are complete.</p>'}
     <p class="legend">The epics in this table correspond to epics captured by increments &amp; milestones within the next 3-months of work. Each number is how many of that increment or milestone's currently reported epics capture this information. Green means all of them do; red means at least one epic is NOT reporting the requisite field. Epics Estimated (SP, SP Median, SP Conf.) is informational and not required: grey means at least one epic doesn't report it. Epics in Not Ready are backlog epics: they are counted under Epics (+N Not Ready) but not reviewed.</p>`;
 }
 

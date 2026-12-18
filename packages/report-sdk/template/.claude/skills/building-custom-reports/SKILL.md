@@ -53,6 +53,7 @@ sort) in variables. Types are in `src/report-sdk.d.ts`.
 - 🔜 Links: `href` is dropped today, so `<a>` renders as text. Links to the Jira site (`${context.baseUrl}/browse/KEY`)
   are planned; write them that way now.
 - ⚠️ The frame grows to fit the content: don't use `100vh`; give scrolling areas a fixed height.
+- ⚠️ The frame doesn't scroll sideways: wrap wide tables in `<div style="overflow-x: auto">`, or they're cut off.
 - Popups and modals stay inside the report's own area.
 
 ## Troubleshooting

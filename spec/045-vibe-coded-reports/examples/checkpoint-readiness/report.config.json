@@ -23,5 +23,9 @@
     "Workstream Details"
   ],
   "entry": "src/report.ts",
-  "space": { "project": "STARAPTEST", "issueType": "Story" }
+  "space": {
+    "project": "STARAPTEST",
+    "issueType": "Story"
+  },
+  "reportId": "8a5a96d2-0511-49fe-83d2-53f6591817e0"
 }
