@@ -461,7 +461,9 @@ export class RouteData extends ObservableObject {
         let resolved = false;
         const recompute = () => {
           const baseFields = this.fieldsToRequest;
-          const next = baseFields ? [...new Set([...baseFields, ...this.tableColumnFields])] : undefined;
+          const next = baseFields
+            ? [...new Set([...baseFields, ...this.tableColumnFields, ...(this.customReportFields || [])])]
+            : undefined;
           let changed;
           if (!resolved || (next === undefined) !== (current === undefined)) {
             changed = true;
@@ -478,6 +480,7 @@ export class RouteData extends ObservableObject {
         };
         listenTo('fieldsToRequest', recompute);
         listenTo('tableColumnFields', recompute);
+        listenTo('customReportFields', recompute);
         listenTo('fieldMaps', recompute);
         recompute();
       },
@@ -1072,6 +1075,11 @@ export class RouteData extends ObservableObject {
         },
       },
     }),
+
+    // Custom reports (spec/045): Jira fields a saved custom report needs beyond the app's defaults, by display name
+    // (e.g. ["Assignee", "Target start"]). Saved in the report's queryParams like any setting; `report-sdk publish`
+    // writes it from the report's `fields`. Folded into `allFieldsToRequest`, so changing it refetches.
+    customReportFields: saveJSONToUrlButAlsoLookAtReport_DataWrapper('customReportFields', [], Array, JSON),
 
     // Table report (spec/012-table-and-grouper Phase 5) routing properties, namespaced with a `table`
     // prefix. Ephemeral UI toggles (expand/collapse of tree rows and groups) are NOT persisted; they

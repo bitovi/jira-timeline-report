@@ -336,6 +336,9 @@ export const SHELL_ONLY_PARAM_KEYS = [
   // embedded report.
   'fullscreen',
   'openAutoSchedulerModal',
+  // Fields a saved custom report asks for (spec/045). Custom reports can't be embedded (`embeddable: false`), so
+  // no child ever reads it.
+  'customReportFields',
 ];
 
 /** Builds a CanJS prop that resolves from `queryParams` but stays settable in memory. */

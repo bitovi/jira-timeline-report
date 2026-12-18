@@ -10,18 +10,8 @@ import type { Report } from '../../../src/jira/reports/fetcher';
 import { buildReport, writeReport } from './build';
 import { formatResult } from './check';
 import { connectJira, uploadReportHtml } from './jira';
-import { saveConfig, type Project, type ReportConfig } from './project';
-
-/** What the app's Sources panel saves for a custom report; it fills in every other setting with its defaults. */
-export function queryParamsFor(config: ReportConfig): string {
-  const params = new URLSearchParams({
-    jql: config.jql,
-    loadChildren: String(Boolean(config.loadChildren)),
-    childJQL: config.childJql ?? '',
-    primaryReportType: 'custom',
-  });
-  return params.toString();
-}
+import { saveConfig, type Project } from './project';
+import { queryParamsFor } from './saved-report';
 
 export interface Published {
   reportId: string;
