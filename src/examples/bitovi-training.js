@@ -1,6 +1,6 @@
 import { nativeFetchJSON } from '../jira-oidc-helpers';
 
-const REFERENCE_DATE = new Date(2024, 8, 21);
+export const REFERENCE_DATE = new Date(2024, 8, 21);
 const DAY = 1000 * 60 * 60 * 24;
 
 // http://localhost:3000/?primaryIssueType=Initiative&statusesToShow=Development%2CReady&primaryReportType=cards&cardsMode=breakdown&jql=parent+in+%28IMP-143%2C+IMP-147%29+Order+By+Rank&loadChildren=true
@@ -47,7 +47,7 @@ export function bitoviTrainingFields() {
   }
 }
 
-function adjustDateStrings(obj, days) {
+export function adjustDateStrings(obj, days) {
   const dateRegex = /\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{1,3})?([-+]\d{2}:\d{2})?)?/;
 
   function addDaysToDate(dateStr, daysToAdd) {

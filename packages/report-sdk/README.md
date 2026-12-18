@@ -1,0 +1,70 @@
+# report-sdk: write a Status Reports custom report locally
+
+The author harness for **worker custom reports** (spec/045). Design and decisions:
+[author-harness.md](../../spec/045-vibe-coded-reports/author-harness.md). What a report can do:
+[docs/custom-reports-worker.md](../../docs/custom-reports-worker.md).
+
+Not an npm package yet: it runs on this repository's `node_modules` (`npm install` here first, Node 22) and imports the
+app's own source, so the dev page, the data and the saved report are produced by the same code as the app.
+
+## Start a report
+
+```bash
+node_modules/.bin/tsx packages/report-sdk/bin/report-sdk.ts new ~/reports/my-report
+cd ~/reports/my-report
+cp .env.local.example .env.local    # optional: live data and publishing
+npm run dev                          # http://localhost:5180
+```
+
+`new` copies [template/](./template) and points its npm scripts at this checkout. The template has a starter report
+(`src/report.ts`), types for the injected `reportSdk`, a `CLAUDE.md`, the `building-custom-reports` skill and Claude Code
+hooks that run the check.
+
+## Commands (in the report's folder)
+
+| npm script        | What it does                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`     | A page that frames the report with the app's own `report-frame.html` and `mountWorkerFrame`. Saving reloads it. |
+| `npm run check`   | The static check (`--json` for tools). Exit 1 on errors.                                                        |
+| `npm run build`   | `dist/report.html`; refuses on check errors.                                                                    |
+| `npm run publish` | Build and check, then create or update the saved report in the Reports space and attach `report.html`.          |
+
+## report.config.json
+
+```json
+{
+  "name": "Checkpoint Readiness",
+  "jql": "project = IMP AND type = Initiative",
+  "loadChildren": true,
+  "fields": ["Tech Lead"],
+  "space": { "project": "STARAPTEST", "issueType": "Story" },
+  "reportId": "written by the first publish"
+}
+```
+
+## The token
+
+`.env.local` in the report's folder: `JIRA_SITE`, `JIRA_EMAIL`, `JIRA_API_TOKEN`. Only the harness's Node process reads
+it; the dev page gets issues from its own server and never sees the token. Scoped tokens (`read:jira-work`, plus
+`write:jira-work` to publish) go through `api.atlassian.com/ex/jira/<cloudId>`; classic tokens use the site.
+
+## Data, compared with the app
+
+- Issues come from the app's loader (`createJiraHelpers` → `fetchAllJiraIssues…UsingNamedFields`), keyed by display
+  name. The fields are the app's `CORE_FIELDS` plus the Teams-settings defaults, plus `fields` from the config. A site
+  whose Teams settings use other fields gets those in the app but not here: list them in `fields`.
+- The context is built with the app's `buildReportContext`, with default settings (no saved Timing settings).
+- Without a token: the app's own `bitovi-training` sample, with its dates moved to today.
+
+## Layout
+
+```
+bin/report-sdk.ts       the CLI
+src/check.ts            static check (acorn); src/check.test.ts
+src/build.ts            bundle → report.html (shared with scripts/custom-reports/build-worker-report.mjs), then check
+src/dev.ts, dev-page/   the dev server and page
+src/jira.ts             token auth, loading issues, uploading report.html
+src/publish.ts          saved report through src/jira/reports/backend/space.ts, then upload
+src/sample-data.ts      sample issues
+template/               what `new` copies
+```

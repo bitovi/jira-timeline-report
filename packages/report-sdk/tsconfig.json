@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "noEmit": true,
+    "types": ["node", "vite/client"],
+    "paths": { "@app/*": ["../../src/*"], "undici-types": ["../../node_modules/undici/types"] }
+  },
+  "include": ["bin/**/*.ts", "src/**/*.ts", "dev-page/**/*.ts", "../../src/vite-env.d.ts", "../../src/decs.d.ts"],
+  "exclude": ["template", "**/*.test.ts"]
+}

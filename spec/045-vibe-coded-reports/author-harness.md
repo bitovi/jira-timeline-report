@@ -1,0 +1,77 @@
+# Author harness for worker custom reports (spec/045 Phase 2)
+
+Status: **draft for a veto** (18 Dec 2026, Mike). Built on the assumptions marked 🟡; each is reversible.
+
+## Goal
+
+A person, or their coding agent, writes a worker custom report on their laptop against real Jira data. They check it,
+build it and publish it to a saved report, with no copy-pasting into Jira and no way to drift from what the app runs.
+Good enough for an internal author first; an npm package later.
+
+## Shape
+
+| Piece            | Where                                           | Notes                                                                                                                                                         |
+| ---------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CLI `report-sdk` | `packages/report-sdk/` in this repo             | 🟡 Not an npm workspace yet. Runs on the repo's own `node_modules` with `tsx`, and imports the app's source directly. Bundling it into a package comes later. |
+| Template         | `packages/report-sdk/template/`                 | `report-sdk new <dir>` copies it and points its npm scripts at this checkout.                                                                                 |
+| Package name     | placeholder `@bitovi/status-reports-report-sdk` | ❓ Justin.                                                                                                                                                    |
+
+Same code as production, by construction:
+
+- **Frame:** `dev` serves the real `report-frame.html` (`vite-plugin-report-frame.ts`) and mounts it with the app's own
+  `mountWorkerFrame`. Same sandbox, same CSP, same renderer, same SDK.
+- **Data:** issues come from the app's own loader (`createJiraHelpers` →
+  `fetchAllJiraIssues…UsingNamedFields`), so the field names are the same display names as in production.
+- **File:** `build` writes the same single-file `report.html` (bridge-2 declaration plus `#report-worker`) as
+  `scripts/custom-reports/build-worker-report.mjs`, through one shared function.
+- **Storage:** `publish` writes the work item through `createSpaceReportsBackend`, the app's own serializer.
+
+## Commands
+
+| Command                    | Does                                                                                                                                                                                                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `report-sdk new <dir>`     | Copies the template.                                                                                                                                                                                                                                      |
+| `report-sdk dev [dir]`     | Opens a Vite page that frames the report like the app does. On every save it rebuilds the report, runs `check` and reloads. Live data with a token, otherwise the bundled `bitovi-training` sample. Shows check findings, frame errors and drop warnings. |
+| `report-sdk check [dir]`   | The static check (decision D3) on the built code; exit 1 on errors. `--json` gives machine output for hooks.                                                                                                                                              |
+| `report-sdk build [dir]`   | Bundles the entry into `dist/report.html`, runs `check`, and refuses on errors.                                                                                                                                                                           |
+| `report-sdk publish [dir]` | `build`, then creates or updates the saved report in the Reports space and uploads `report.html` as a new attachment (newest wins). It writes the report id back to `report.config.json` and prints the links.                                            |
+
+`report.config.json` (in the report's folder):
+`{ name, jql, loadChildren?, fields?, space: { project, issueType }, reportId? }`.
+
+## Token handling (decision D1)
+
+- `.env.local` in the report folder (gitignored by the template) holds `JIRA_SITE`, `JIRA_EMAIL` and `JIRA_API_TOKEN`.
+  It is read only by the Node side.
+- Works with **scoped** tokens (`read:jira-work`, `write:jira-work`) and classic ones: it tries the site URL, then
+  `api.atlassian.com/ex/jira/<cloudId>`, finding the cloud id from the site's public `/_edge/tenant_info`.
+- The token never reaches the browser. The dev page asks its own dev server for `/__issues`, and the server calls
+  Jira.
+- No token: sample data, and `publish` refuses.
+
+## The static check (decision D3)
+
+`acorn` AST over the built worker code, plus the HTML around it. It is a guardrail for honest mistakes, **not** the
+security boundary: the sandbox is.
+
+- **Errors:** bad declaration or structure; network APIs; nested workers; `eval`, `new Function`, string timers,
+  `import()`; computed access on `self`/`globalThis`.
+- **Warnings:** non-Jira `http(s)` URLs; `on*` attributes, `javascript:`, `<svg>`, `<iframe>` and remote images in
+  strings; `100vh`.
+- **Bundled libraries:** a known library such as React makes noise. The check reads the bundle's module list and
+  reports findings only for the author's own files. It names each package it skipped, so nothing is hidden.
+
+## Agent support
+
+- Template `.claude/settings.json`:
+  - a `PostToolUse` hook on `Write|Edit` runs `check --json` and feeds findings back (exit 2);
+  - a `PreToolUse` hook on `Bash` matching `publish` runs `check` and blocks on errors.
+- Template `CLAUDE.md` and a `building-custom-reports` skill: the flow, the data contract, what's blocked. They link to
+  `docs/custom-reports-worker.md` as the source of truth.
+
+## Not in v1
+
+- An npm package, and Python.
+- Team settings and theme in the context (decision #9: additive optional fields, after this).
+- The app re-running `check` on open.
+- Write capabilities (design note D3).

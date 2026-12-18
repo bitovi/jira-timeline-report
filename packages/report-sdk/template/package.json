@@ -1,0 +1,12 @@
+{
+  "name": "my-report",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "report-sdk": "echo 'Run report-sdk new <dir> to create a report; it fills this in.' && exit 1",
+    "dev": "npm run --silent report-sdk -- dev .",
+    "check": "npm run --silent report-sdk -- check .",
+    "build": "npm run --silent report-sdk -- build .",
+    "publish": "npm run --silent report-sdk -- publish ."
+  }
+}
