@@ -76,6 +76,31 @@ const messages = (page: Page, kind: string) =>
     kind,
   );
 
+/**
+ * Posts `message` to the frame at `selector` from a sibling iframe on the harness page: a window that is neither the
+ * frame's parent nor the frame, like a page that got a handle to it (known gap 2 in docs/custom-reports-worker.md).
+ */
+const postFromSibling = (page: Page, selector: string, message: unknown, toParent = false) =>
+  page.evaluate(
+    ([target, data, parentToo]) =>
+      new Promise<void>((resolve) => {
+        const sibling = document.createElement('iframe');
+        const send =
+          `parent.document.querySelector(${JSON.stringify(target)}).contentWindow.postMessage(${JSON.stringify(data)}, '*');` +
+          (parentToo ? `parent.postMessage(${JSON.stringify(data)}, '*');` : '') +
+          `parent.postMessage({ __siblingDone: true }, '*');`;
+        addEventListener('message', function done(event) {
+          if (event.data?.__siblingDone) {
+            removeEventListener('message', done);
+            resolve();
+          }
+        });
+        sibling.srcdoc = `<script>${send}<\/script>`;
+        document.body.append(sibling);
+      }),
+    [selector, message, toParent] as const,
+  );
+
 const warnings = (page: Page) => page.evaluate(() => (window as unknown as HarnessWindow).__harness.warnings());
 
 /** Every request this test's token saw, as `"<METHOD> <host> <path>"` or `"WS <path>"`. */
@@ -400,6 +425,78 @@ test.describe('worker reports', () => {
     expect(await warnings(page)).toEqual(
       expect.arrayContaining([expect.stringContaining('links go only to work items')]),
     );
+  });
+
+  test('ignore issues and open requests from any window but the app and the frame', async ({ page }) => {
+    await openHarness(page);
+    await page.evaluate(() => {
+      const opened: string[] = [];
+      (window as unknown as { __opened: string[] }).__opened = opened;
+      window.open = ((url: string) => {
+        opened.push(String(url));
+        return null;
+      }) as typeof window.open;
+    });
+    await mount(
+      page,
+      workerReport(`
+        const { root, onIssues } = reportSdk.connectReport();
+        onIssues((issues) => { root.textContent = issues.map((issue) => issue.key).join(' '); });`),
+      frameUrl(newToken()),
+    );
+    await sendIssues(page, ISSUES);
+    const frame = reportFrame(page);
+    await expect(frame.locator('body')).toContainText('A-1 A-2 A-3');
+
+    const fake = {
+      type: 'issues',
+      issues: [{ key: 'EVIL-1', fields: {} }],
+      context: { baseUrl: 'https://evil.example' },
+    };
+    await postFromSibling(page, '.worker-report iframe', fake);
+    // From the sibling to the app too: an `open` the app must ignore, because it isn't from the frame.
+    await postFromSibling(
+      page,
+      '.worker-report iframe',
+      { type: 'open', url: 'https://example.atlassian.net/browse/A-1' },
+      true,
+    );
+    await page.waitForTimeout(1_000);
+    await expect(frame.locator('body')).toContainText('A-1 A-2 A-3');
+    expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual([]);
+
+    // Control: the same message from the app (the frame's parent) is accepted, so the check above is what held.
+    await page.evaluate(
+      (data) =>
+        document.querySelector<HTMLIFrameElement>('.worker-report iframe')!.contentWindow!.postMessage(data, '*'),
+      fake,
+    );
+    await expect(frame.locator('body')).toContainText('EVIL-1');
+  });
+
+  test('never start code that another window sends to a frame the app has not mounted', async ({ page }) => {
+    const token = newToken();
+    await openHarness(page);
+    await page.evaluate(
+      (url) => (window as unknown as HarnessWindow).__harness.frameDirectly(url, { sandboxed: true }),
+      frameUrl(token),
+    );
+    await expect
+      .poll(() => messages(page, 'from-frame'))
+      .toContainEqual({ __sandboxTest: 'from-frame', data: { type: 'ready' } });
+    const frame = page.locator('#frames iframe').contentFrame();
+    const mountMessage = { type: 'mount', code: "reportSdk.connectReport().root.textContent = 'foreign code ran';" };
+
+    await postFromSibling(page, '#frames iframe', mountMessage);
+    await page.waitForTimeout(1_500);
+    await expect(frame.locator('body')).not.toContainText('foreign code ran');
+
+    // Control: the frame's parent may mount it.
+    await page.evaluate(
+      (data) => document.querySelector<HTMLIFrameElement>('#frames iframe')!.contentWindow!.postMessage(data, '*'),
+      mountMessage,
+    );
+    await expect(frame.locator('body')).toContainText('foreign code ran');
   });
 
   test('fit the frame to its content, after updates too', async ({ page }) => {
