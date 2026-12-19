@@ -13,7 +13,7 @@ app's own source, so the dev page, the data and the saved report are produced by
 node_modules/.bin/tsx packages/report-sdk/bin/report-sdk.ts new ~/reports/my-report
 cd ~/reports/my-report
 cp .env.local.example .env.local    # optional: live data and publishing
-npm run dev                          # http://localhost:5180
+npm run dev                          # http://127.0.0.1:5180
 ```
 
 `new` copies [template/](./template) and points its npm scripts at this checkout. The template has a starter report
@@ -47,6 +47,13 @@ hooks that run the check.
 `.env.local` in the report's folder: `JIRA_SITE`, `JIRA_EMAIL`, `JIRA_API_TOKEN`. Only the harness's Node process reads
 it; the dev page gets issues from its own server and never sees the token. Scoped tokens (`read:jira-work`, plus
 `write:jira-work` to publish) go through `api.atlassian.com/ex/jira/<cloudId>`; classic tokens use the site.
+
+## The dev server's safety
+
+It binds to 127.0.0.1 only and turns CORS off. It refuses any Host other than `localhost` or `127.0.0.1`, which stops
+DNS rebinding. It serves only the dev page, the app's `src/` and `node_modules`, and refuses the `?raw`/`?import` tricks
+that Vite 5.4.2 lets through (CVE-2025-24010, CVE-2025-30208). The repo should still upgrade Vite: the app's own dev
+server (`vite.config.ts`, host `0.0.0.0`) has the same exposure.
 
 ## Data, compared with the app
 

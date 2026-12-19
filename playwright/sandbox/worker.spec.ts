@@ -288,11 +288,25 @@ test.describe('worker reports', () => {
           'ws',
           'eventsource',
           'import',
-          'nested-fetch',
+          // No 'nested-fetch': the SDK takes Worker away from report code, with or without the CSP (test below).
           'css-attribute',
           'css-style',
         ]),
       );
+  });
+
+  test('take Worker and SharedWorker away from report code', async ({ page }) => {
+    await openHarness(page);
+    await mount(
+      page,
+      workerReport(`
+        const { root } = reportSdk.connectReport();
+        root.textContent = 'workers: ' + typeof Worker + ' ' + typeof SharedWorker + ' ' + typeof self.Worker;`),
+      frameUrl(newToken()),
+    );
+    await expect(reportFrame(page).locator('body')).toContainText('workers: undefined undefined undefined', {
+      timeout: 15_000,
+    });
   });
 
   test('never run injected scripts, handlers or javascript: URLs, and never submit', async ({ page }) => {

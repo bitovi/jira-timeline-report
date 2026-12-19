@@ -42,6 +42,17 @@ export interface FrameRendererOptions {
   linkBase?: () => string | undefined;
 }
 
+/** Distinct warnings per frame; past this, one "more were dropped" and then silence (a report can't flood the app). */
+export const MAX_WARNINGS = 50;
+
+// DevTools fetches source maps outside the page's CSP, so a `sourceMappingURL` the report writes into a <style> could
+// send data out whenever a viewer has DevTools open. Text inside <style> loses those comments.
+const SOURCE_MAP_COMMENT = /[#@]\s*source(Mapping)?URL\s*=/gi;
+const styleText = (data: unknown, parent: Node | null | undefined) =>
+  parent && (parent as Element).localName === 'style'
+    ? String(data).replace(SOURCE_MAP_COMMENT, '# removed=')
+    : String(data);
+
 export function createFrameRenderer(
   root: Element,
   warn: (message: string) => void,
@@ -54,9 +65,9 @@ export function createFrameRenderer(
   const warned = new Set<string>();
 
   const report = (message: string) => {
-    if (warned.has(message)) return;
+    if (warned.has(message) || warned.size > MAX_WARNINGS) return;
     warned.add(message);
-    warn(message);
+    warn(warned.size > MAX_WARNINGS ? 'more drawing warnings were dropped' : message);
   };
 
   const parentFor = (id: string): Node | undefined => (id === ROOT_ID ? root : nodes.get(id));
@@ -114,9 +125,9 @@ export function createFrameRenderer(
     }
   }
 
-  function build(node: RemoteNodeSerialization): Node {
+  function build(node: RemoteNodeSerialization, parent?: Node): Node {
     if (node.type === NODE_TYPE_TEXT) {
-      const text = document.createTextNode(String(node.data));
+      const text = document.createTextNode(styleText(node.data, parent));
       register(node.id, text);
       return text;
     }
@@ -139,7 +150,7 @@ export function createFrameRenderer(
     if (node.eventListeners && Object.keys(node.eventListeners).length) {
       report('ignored event listener properties: events on plain elements are forwarded instead');
     }
-    for (const child of node.children) element.append(build(child));
+    for (const child of node.children) element.append(build(child, element));
     register(node.id, element);
     return element;
   }
@@ -150,7 +161,7 @@ export function createFrameRenderer(
       const parent = parentFor(parentId);
       if (!parent) throw new Error(`unknown parent ${parentId}`);
       validate(child, new Set());
-      parent.insertBefore(build(child), parent.childNodes[Number(index)] ?? null);
+      parent.insertBefore(build(child, parent), parent.childNodes[Number(index)] ?? null);
     },
     [MUTATION_TYPE_REMOVE_CHILD](parentId: string, index: number) {
       if (dropped.has(parentId)) return;
@@ -166,7 +177,7 @@ export function createFrameRenderer(
       if (!node || (node.nodeType !== Node.TEXT_NODE && node.nodeType !== Node.COMMENT_NODE)) {
         throw new Error(`no text node ${id}`);
       }
-      (node as CharacterData).data = String(data);
+      (node as CharacterData).data = styleText(data, node.parentNode);
     },
     [MUTATION_TYPE_UPDATE_PROPERTY](id: string, name: string, value: unknown, type?: number) {
       if (dropped.has(id)) return;

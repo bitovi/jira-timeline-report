@@ -13,7 +13,7 @@ import {
   type RemoteNodeSerialization,
 } from '@remote-dom/core';
 import { describe, expect, it, vi } from 'vitest';
-import { createFrameRenderer } from './renderer';
+import { MAX_WARNINGS, createFrameRenderer } from './renderer';
 
 const el = (
   id: string,
@@ -86,6 +86,33 @@ describe('createFrameRenderer', () => {
 
     expect(root.innerHTML).toBe('<a href="https://acme.atlassian.net/browse/IMP-1"></a><a></a>');
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/links go only to work items/));
+  });
+
+  it('removes source-map comments from <style> text, when drawn and when updated', () => {
+    const { root, renderer, insert } = setup();
+
+    insert(ROOT_ID, el('1', 'style', {}, [text('2', 'p{} /*# sourceMappingURL=https://evil.example/m?d=1 */')]), 0);
+    expect(root.querySelector('style')!.textContent).toBe('p{} /*# removed=https://evil.example/m?d=1 */');
+    renderer.connection.mutate([[MUTATION_TYPE_UPDATE_TEXT, '2', '/*@ sourceURL=x */ /*# SOURCEMAPPINGURL = y */']]);
+    expect(root.querySelector('style')!.textContent).toBe('/*# removed=x */ /*# removed= y */');
+    insert(ROOT_ID, el('3', 'p', {}, [text('4', '# sourceMappingURL= is fine in a paragraph')]), 1);
+    expect(root.querySelector('p')!.textContent).toBe('# sourceMappingURL= is fine in a paragraph');
+  });
+
+  it('caps distinct warnings, so a report can’t flood the app', () => {
+    const { warn, renderer } = setup();
+
+    renderer.connection.mutate(
+      Array.from({ length: MAX_WARNINGS + 40 }, (_, i) => [
+        MUTATION_TYPE_INSERT_CHILD,
+        ROOT_ID,
+        el(`n${i}`, `x${i}-y`),
+        0,
+      ]),
+    );
+
+    expect(warn).toHaveBeenCalledTimes(MAX_WARNINGS + 1);
+    expect(warn).toHaveBeenLastCalledWith('more drawing warnings were dropped');
   });
 
   it('drops every href until the app has said which Jira site the viewer is on', () => {

@@ -7,7 +7,9 @@
  * checks the URL again before opening it). `baseUrl` always comes from the app's context, never from the report.
  * Documented in docs/custom-reports-worker.md § Links.
  */
-const WORK_ITEM_PATH = /^\/browse\/[A-Z][A-Z0-9_]*-[1-9][0-9]*$/;
+// Jira project keys are at most 10 characters by default; allow 20. Issue numbers: at most 10 digits. Caps keep a
+// link from carrying more than a plausible key.
+const WORK_ITEM_PATH = /^\/browse\/[A-Z][A-Z0-9_]{0,19}-[1-9][0-9]{0,9}$/;
 // Browsers strip tab and newline anywhere in a URL; refuse them, and any other control or space character, outright.
 const UNSAFE_CHARACTERS = /[\u0000-\u0020\u007f]/;
 

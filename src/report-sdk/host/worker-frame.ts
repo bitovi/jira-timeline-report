@@ -17,6 +17,9 @@ import { jiraLink } from '../frame/links';
 /** A guard against a frame that reports absurd heights; the frame has its own guard against growth loops. */
 export const MAX_FRAME_HEIGHT = 50_000;
 
+/** How much of a report-written error message the app shows. */
+export const MAX_REPORT_TEXT = 200;
+
 export interface WorkerFrameOptions {
   /** The report's code, from the file's `#report-worker` script. */
   code: string;
@@ -87,7 +90,9 @@ export function mountWorkerFrame(
       if (!Number.isFinite(height)) return;
       iframe.style.height = `${Math.min(MAX_FRAME_HEIGHT, Math.max(0, Math.ceil(height)))}px`;
     } else if (data.type === 'error') {
-      onError(new Error(`The report failed: ${String(data.message)}`));
+      // The report writes this text: cap it and say whose it is, so it can't pose as a message from the app.
+      const text = String(data.message).replace(/\s+/g, ' ').slice(0, MAX_REPORT_TEXT);
+      onError(new Error(`The report's own error message: “${text}”`));
     } else if (data.type === 'warn') {
       onWarn(String(data.message));
     } else if (data.type === 'open') {

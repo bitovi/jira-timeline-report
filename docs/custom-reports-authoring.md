@@ -26,7 +26,7 @@ From a checkout of this repository (Node 22, `npm install` once):
 node_modules/.bin/tsx packages/report-sdk/bin/report-sdk.ts new ~/reports/my-report
 cd ~/reports/my-report
 cp .env.local.example .env.local   # JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN
-npm run dev                         # http://localhost:5180
+npm run dev                         # http://127.0.0.1:5180
 ```
 
 1. **Pick the data.** In `report.config.json`, set the `jql`, `loadChildren`, and any extra `fields` your report reads,

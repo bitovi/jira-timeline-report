@@ -105,3 +105,12 @@ describe('checkProperty', () => {
     expect(checkProperty(tag, name)).not.toBeNull();
   });
 });
+
+describe('checkAttribute: image data URLs', () => {
+  it('strips what the URL parser strips, and nothing more', () => {
+    expect(checkAttribute('img', 'src', ' \tdata:image/png;base64,AAAA')).toBeNull();
+    // U+FEFF and NBSP aren't stripped by the URL parser: the value would be a relative URL on the app's origin.
+    expect(checkAttribute('img', 'src', '\uFEFFdata:image/png;base64,AAAA')).toMatch(/dropped attribute "src"/);
+    expect(checkAttribute('img', 'src', '\u00A0data:image/png;base64,AAAA')).toMatch(/dropped attribute "src"/);
+  });
+});

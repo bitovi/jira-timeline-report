@@ -98,6 +98,16 @@ const sdk: ReportSdk = {
 };
 (globalThis as unknown as { reportSdk: ReportSdk }).reportSdk = sdk;
 
+// A report has no use for workers of its own, and a nested `blob:` worker could carry data in a source-map comment
+// that DevTools fetches outside the CSP. Defence in depth: the CSP still keeps any worker off the network.
+for (const name of ['Worker', 'SharedWorker'] as const) {
+  try {
+    delete (globalThis as Record<string, unknown>)[name];
+  } catch {
+    // not configurable here: nothing to do
+  }
+}
+
 let frame: ThreadMessagePort<FrameApi, WorkerApi> | undefined;
 const listened = trackListenedEvents((types) => frame?.imports.listen(types).catch(() => {}));
 

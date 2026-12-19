@@ -18,6 +18,8 @@ import { SAMPLE_BASE_URL, sampleIssues } from './sample-data';
 
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 const PAGE = fileURLToPath(new URL('../dev-page', import.meta.url));
+/** The only folders the dev page loads from. */
+const ALLOWED = [PAGE, `${REPO}src`, `${REPO}node_modules`];
 
 export interface IssuesPayload {
   source: 'live' | 'sample';
@@ -68,6 +70,27 @@ function harness(project: Project): Plugin {
   return {
     name: 'report-sdk-dev',
     configureServer(server) {
+      // Only this machine may talk to the dev server. Vite 5.4.2 has no `allowedHosts`, so a page using DNS rebinding
+      // could otherwise read `/__issues` and the served files; the Host header gives it away.
+      server.middlewares.use((req, res, next) => {
+        const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+        if (host !== 'localhost' && host !== '127.0.0.1') {
+          res.statusCode = 403;
+          return res.end('report-sdk dev only answers on localhost');
+        }
+        // Vite 5.4.2 serves files outside `fs.allow` for `?raw`/`?import` tricks (CVE-2025-24010, CVE-2025-30208).
+        // The page needs neither, and no file outside the allowed folders.
+        const [rawPath, query = ''] = (req.url ?? '').split('?');
+        const path = decodeURIComponent(rawPath);
+        const outside =
+          path.startsWith('/@fs/') &&
+          !ALLOWED.some((dir) => path.slice('/@fs'.length).startsWith(dir.replace(/\/?$/, '/')));
+        if (outside || path.includes('..') || /(^|&)(raw|url|inline)(=|&|$)/.test(query) || query.includes('??')) {
+          res.statusCode = 403;
+          return res.end('Not served by report-sdk dev');
+        }
+        next();
+      });
       server.watcher.add(project.dir);
       server.watcher.on('change', (file) => {
         if (!file.startsWith(project.dir) || file.includes('/node_modules/') || file.includes('/dist/')) return;
@@ -114,7 +137,17 @@ export async function dev(project: Project, { port = 5180, open = false } = {}) 
     logLevel: 'info',
     plugins: [harness(project), reportFramePlugin()],
     resolve: { alias: { '@app': `${REPO}src` } },
-    server: { port, open, fs: { allow: [REPO, project.dir] } },
+    server: {
+      host: '127.0.0.1',
+      port,
+      strictPort: true,
+      open,
+      // No CORS: other sites' pages must not read anything this server returns (issues, served source).
+      cors: false,
+      // Only what the page loads: its own folder, the app's source and dependencies. Never the repo root (`.env`) or
+      // the report's folder (`.env.local`): the report is built in Node, not served.
+      fs: { strict: true, allow: ALLOWED },
+    },
     // The page only imports small, dependency-free app modules.
     optimizeDeps: { noDiscovery: true, include: [] },
   });
@@ -126,6 +159,7 @@ export async function dev(project: Project, { port = 5180, open = false } = {}) 
       : 'Sample data (no JIRA_SITE / JIRA_EMAIL / JIRA_API_TOKEN in .env.local).',
   );
   server.printUrls();
+  console.log(`Answers on this machine only: http://127.0.0.1:${port}/`);
   return server;
 }
 

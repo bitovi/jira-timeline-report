@@ -34,6 +34,8 @@ describe('jiraLink', () => {
     ['an encoded slash', 'https://acme.atlassian.net/browse/IMP-1%2F..%2Frest'],
     ['a lower-case key', 'https://acme.atlassian.net/browse/imp-1'],
     ['a zero issue number', 'https://acme.atlassian.net/browse/IMP-0'],
+    ['a key too long to be a key', `https://acme.atlassian.net/browse/${'A'.repeat(21)}-1`],
+    ['an issue number too long', 'https://acme.atlassian.net/browse/IMP-12345678901'],
     ['a relative URL', '/browse/IMP-1'],
     ['javascript:', 'javascript:alert(1)'],
     ['a data: URL', 'data:text/html,<p>'],

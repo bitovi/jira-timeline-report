@@ -84,7 +84,9 @@ export function checkAttribute(tag: string, name: string, value: string, linkBas
     return `dropped attribute "${String(name)}" on <${element}>: not an attribute name`;
   if (attribute.startsWith('on'))
     return `dropped attribute "${attribute}" on <${element}>: event handler attributes never run`;
-  if (attribute === 'src' && element === 'img' && IMAGE_DATA_URL.test(String(value).trim())) return null;
+  // Strip only what the URL parser strips (leading C0 controls and spaces), not what `trim()` does (U+FEFF, NBSP…).
+  if (attribute === 'src' && element === 'img' && IMAGE_DATA_URL.test(String(value).replace(/^[\u0000-\u0020]+/, '')))
+    return null;
   if (attribute === 'href' && element === 'a') {
     if (jiraLink(value, linkBase)) return null;
     return `dropped attribute "href" on <a>: links go only to work items on this Jira site (…/browse/KEY), as text otherwise`;

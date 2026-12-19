@@ -125,6 +125,7 @@ framework; a report bundles its own or uses plain DOM calls.
 | Layout reads (`getBoundingClientRect`, real sizes), `focus()`                                                                              | ❌ (`focus()` does nothing)                                                                                |
 | Any network: `fetch`, XHR, `WebSocket`, `EventSource`, `importScripts` from another origin, nested workers, `sendBeacon`-style `keepalive` | ❌ Blocked by the inherited CSP; see [Known gaps](#known-gaps) for `importScripts` on the app's own origin |
 | WebRTC                                                                                                                                     | ❌ Doesn't exist in workers                                                                                |
+| Workers of its own (`Worker`, `SharedWorker`)                                                                                              | ❌ The SDK removes them before the report runs (and the CSP keeps any worker off the network)              |
 | Storage of the app (`localStorage`, cookies, IndexedDB)                                                                                    | ❌ Opaque origin                                                                                           |
 
 ## What it may draw
@@ -216,13 +217,14 @@ bold and large, `<ul>` has bullets). The frame sets only `body { margin: 0 }`.
 
 ### Size and containment
 
-| Rule                                                                                                                                                         | Status |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| The frame fits its content's height (no inner scrollbar), after every update                                                                                 | ✅     |
-| Content sized from the frame (`height: 100vh`) grows with it; after 20 quick growths in a row the frame stops growing, scrolls instead, and warns            | ✅     |
-| Everything the report draws, `position: fixed`, `<dialog>` and popovers included, stays inside the frame                                                     | ✅     |
-| The frame doesn't scroll sideways: content wider than the frame is cut off. Put wide tables in a box with `overflow-x: auto` (checked in Forge, 18 Dec 2026) | ✅     |
-| 🔜 Modals over the page: an app-owned modal holding a second frame the report draws into                                                                     | 🔜     |
+| Rule                                                                                                                                                                          | Status |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| The frame fits its content's height (no inner scrollbar), after every update                                                                                                  | ✅     |
+| Content sized from the frame (`height: 100vh`) grows with it; after 20 quick growths in a row the frame stops growing, scrolls instead, and warns                             | ✅     |
+| Everything the report draws, `position: fixed`, `<dialog>` and popovers included, stays inside the frame                                                                      | ✅     |
+| A report's error text shows in the app capped at 200 characters and labelled as the report's own, so it can't pose as the app; at most 50 distinct drawing warnings per frame | ✅     |
+| The frame doesn't scroll sideways: content wider than the frame is cut off. Put wide tables in a box with `overflow-x: auto` (checked in Forge, 18 Dec 2026)                  | ✅     |
+| 🔜 Modals over the page: an app-owned modal holding a second frame the report draws into                                                                                      | 🔜     |
 
 ### Links
 
@@ -230,7 +232,7 @@ bold and large, `<ul>` has bullets). The frame sets only `body { margin: 0 }`.
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | `<a href>` to a work item on the viewer's own Jira site, exactly `<site>/browse/PROJ-123` over https (the site from the app's context, never from the report), is kept and looks like a link                                                                                  | ✅     |
 | Clicking it (or a middle click, or Enter) opens the work item: the frame asks the app with an `open` message, and the app checks the URL again and opens it in a new tab (`openExternal`: `window.open` on the web, `router.open` in Forge). The frame itself never navigates | ✅     |
-| Any other `href` (another site, a query or fragment, credentials, another path, `http:`) is dropped with a warning, so the `<a>` is plain text. `target` doesn't matter                                                                                                       | ✅     |
+| Any other `href` (another site, a query or fragment, credentials, another path, `http:`, a key longer than 20 characters or a number longer than 10 digits) is dropped with a warning, so the `<a>` is plain text. `target` doesn't matter                                    | ✅     |
 | 🔜 `?report=<id>` links that move to another saved report                                                                                                                                                                                                                     | 🔜     |
 
 No external links, not even after a confirm: a URL carrying data is the last way a report could send data out. The
@@ -310,7 +312,11 @@ Forge's CDN (HTTP 422).
    ~480 KB.
 3. **A committed, already-built report** run by the sandbox tests on every change, to catch a bridge break. The plain
    example and the React 19 report are built from source on each run.
-4. **Forge is checked by hand only.** CI can't log in to Jira, so the Forge checks above aren't automated; the unit test
+4. **DevTools fetches source maps outside the CSP.** With DevTools open, a `sourceMappingURL` comment could make the
+   browser request a URL that carries data. Text inside a drawn `<style>` loses those comments and report code can't
+   start workers, so data can't reach one. The report's own code can still name a source map, but it is fixed before
+   any issues arrive. Accepted.
+5. **Forge is checked by hand only.** CI can't log in to Jira, so the Forge checks above aren't automated; the unit test
    only proves the frame is in the Forge build where the app looks for it. Repeat them with the hostile example after a
    change to the frame, its CSP or the manifest. Safari and Firefox inside Jira are not checked yet.
 

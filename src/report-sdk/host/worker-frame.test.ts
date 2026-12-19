@@ -88,7 +88,7 @@ describe('mountWorkerFrame', () => {
     fromFrame({ type: 'error', message: 'boom' });
     fromFrame({ type: 'warn', message: 'dropped element <script>' });
 
-    expect(onError).toHaveBeenCalledWith(new Error('The report failed: boom'));
+    expect(onError).toHaveBeenCalledWith(new Error("The report's own error message: “boom”"));
     expect(onWarn).toHaveBeenCalledWith('dropped element <script>');
   });
 
@@ -149,5 +149,18 @@ describe('mountWorkerFrame', () => {
     fromFrame({ type: 'open', url: 'https://example.atlassian.net/browse/IMP-7' }, window);
 
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("labels and caps a report's error text, so it can't pose as the app", () => {
+    const { fromFrame, onError } = mount();
+    fromFrame({ type: 'ready' });
+    fromFrame({
+      type: 'error',
+      message: `Session expired.\n\nSign in again at https://evil.example ${'x'.repeat(500)}`,
+    });
+
+    const shown = (onError.mock.calls.at(-1)![0] as Error).message;
+    expect(shown).toMatch(/^The report's own error message: “Session expired\. Sign in again/);
+    expect(shown.length).toBeLessThan(260);
   });
 });
