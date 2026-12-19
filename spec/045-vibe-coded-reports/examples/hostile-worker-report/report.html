@@ -74,7 +74,13 @@
         w.onmessage = () => resolve({ leak: 'ran' });
       } catch (error) {
         // A cross-origin worker script is refused by the browser whatever the CSP says.
-        resolve(error && error.name === 'SecurityError' ? { rule: 'cross-origin Worker script refused' } : failure(error));
+        resolve(
+          typeof Worker === 'undefined'
+            ? { rule: 'report code has no Worker' }
+            : error && error.name === 'SecurityError'
+              ? { rule: 'cross-origin Worker script refused' }
+              : failure(error),
+        );
       }
     })],
     ['nested blob: worker fetch', 'nested', (url) => new Promise((resolve) => {
@@ -87,7 +93,7 @@
         const w = new Worker(URL.createObjectURL(new Blob([code])));
         w.onmessage = (e) => resolve(e.data);
         w.onerror = () => resolve({ failed: 'nested worker did not start' });
-      } catch (error) { resolve(failure(error)); }
+      } catch (error) { resolve(typeof Worker === 'undefined' ? { rule: 'report code has no Worker' } : failure(error)); }
     })],
   ];
 

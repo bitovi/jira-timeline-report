@@ -300,7 +300,8 @@ worker, each against the Jira site, `api.atlassian.com`, Forge's CDN and an unkn
 blocked with a CSP violation for exactly that URL (`connect-src` or `script-src-elem`), and devtools showed each
 request fail as `csp`. The 4 cross-origin `new Worker(url)` were refused by the browser before CSP applied. Its CSS
 `url()` loads were blocked too. Known gap 1 holds in Forge as well: `importScripts` to the frame's own origin reached
-Forge's CDN (HTTP 422).
+Forge's CDN (HTTP 422). Re-run on 19 Dec, after the SDK stopped giving report code workers: 28 blocked by CSP, and all
+8 worker attempts fail because there is no `Worker`.
 
 ## Known gaps
 
