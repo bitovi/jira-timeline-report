@@ -13,8 +13,10 @@ const variants = {
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (variants[u.pathname.slice(1)]) { const [h, body] = variants[u.pathname.slice(1)]; res.writeHead(200, h); return res.end(body); }
+  const requestedVariant = u.searchParams.get('v');
+  const safeVariant = requestedVariant && variants[requestedVariant] ? requestedVariant : 'full';
   res.writeHead(200, { 'Content-Type': 'text/html' });
-  res.end(`<iframe sandbox="allow-scripts" src="http://127.0.0.1:8129/${u.searchParams.get('v')}"></iframe>`);
+  res.end(`<iframe sandbox="allow-scripts" src="http://127.0.0.1:8129/${safeVariant}"></iframe>`);
 }).listen(8129);
 const b = await chromium.launch(process.env.EXE ? { executablePath: process.env.EXE } : process.env.CHANNEL ? { channel: process.env.CHANNEL } : {});
 console.log(b.version());
