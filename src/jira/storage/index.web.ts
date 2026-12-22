@@ -104,7 +104,7 @@ function findTeamTable(document: any): Array<Record<'team' | 'velocity' | 'track
  * two settings actions in the same session actually are. Applies equally to Forge: a Forge report
  * saving its config and a settings change moments later hit the exact same race.
  */
-const createConfigurationIssueStorage =
+export const createConfigurationIssueStorage =
   (canReadJira: CanReadJira): StorageFactory =>
   (jiraHelpers) => {
     let cachedIssue: StorageIssue | null | undefined;

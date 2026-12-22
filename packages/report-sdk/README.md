@@ -37,10 +37,16 @@ hooks that run the check.
   "jql": "project = IMP AND type = Initiative",
   "loadChildren": true,
   "fields": ["Tech Lead"],
-  "space": { "project": "STARAPTEST", "issueType": "Story" },
-  "reportId": "written by the first publish"
+  "reportId": "written by the first publish",
+  "reportSite": "written by the first publish"
 }
 ```
+
+`publish` looks up the Reports space the web app uses on `JIRA_SITE` (Settings → Storage). The Jira (Forge) app keeps its
+own copy of that setting, which a token can't read. If the site only uses the Jira app, add
+`"space": { "project": "<KEY>", "issueType": "<type>" }`. `publish` warns if that isn't the space the web app uses.
+
+`reportId` belongs to `reportSite`: `publish` refuses if `JIRA_SITE` is a different site.
 
 ## The token
 
@@ -58,9 +64,11 @@ server (`vite.config.ts`, host `0.0.0.0`) has the same exposure.
 ## Data, compared with the app
 
 - Issues come from the app's loader (`createJiraHelpers` → `fetchAllJiraIssues…UsingNamedFields`), keyed by display
-  name. The fields are the app's `CORE_FIELDS` plus the Teams-settings defaults, plus `fields` from the config. A site
-  whose Teams settings use other fields gets those in the app but not here: list them in `fields`.
-- The context is built with the app's `buildReportContext`, with default settings (no saved Timing settings).
+  name. The fields are the app's `CORE_FIELDS` plus the ones the site's Teams settings use, plus `fields` from the config.
+- The context and `data.rolledUp` are built by the app's own code, with the site's saved theme and team settings. Timing
+  settings are the app's defaults: a report's own are part of its saved report.
+- Saved settings are read from the web app's configuration work item. The Jira (Forge) app keeps its own copy, which a
+  token can't read; then the page uses the defaults and says the numbers can differ.
 - Without a token: the app's own `bitovi-training` sample, with its dates moved to today.
 
 ## Layout
@@ -72,6 +80,8 @@ src/build.ts            bundle → report.html (shared with scripts/custom-repor
 src/dev.ts, dev-page/   the dev server and page
 src/jira.ts             token auth, loading issues, uploading report.html
 src/publish.ts          saved report through src/jira/reports/backend/space.ts, then upload
+src/reports-space.ts    the site's Reports space, and the check that reportId is on this site
+src/settings.ts         theme, team settings, and the context and rolled-up data built from them
 src/sample-data.ts      sample issues
 template/               what `new` copies
 ```

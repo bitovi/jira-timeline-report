@@ -7,11 +7,11 @@
  * Documented in docs/custom-reports-worker.md § The channel; update it with any change here.
  */
 import type { RemoteConnection } from '@remote-dom/core';
-import type { WorkerReportContext } from '../types';
+import type { WorkerReportContext, WorkerReportData } from '../types';
 
 export type AppToFrame =
   | { type: 'mount'; code: string }
-  | { type: 'issues'; issues: unknown[]; context: WorkerReportContext };
+  | { type: 'issues'; issues: unknown[]; context: WorkerReportContext; data: WorkerReportData };
 
 export type FrameToApp =
   | { type: 'ready' }
@@ -78,7 +78,7 @@ export interface ControlState {
 /** What the worker exports to the frame. */
 export interface WorkerApi {
   render(connection: RemoteConnection): Promise<void>;
-  setIssues(issues: unknown[], context: WorkerReportContext): Promise<void>;
+  setIssues(issues: unknown[], context: WorkerReportContext, data: WorkerReportData): Promise<void>;
   dispatch(event: ForwardedEvent): Promise<void>;
 }
 

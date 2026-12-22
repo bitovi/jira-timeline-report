@@ -1,8 +1,7 @@
 {
   "name": "My custom report",
-  "jql": "project = IMP AND type = Initiative",
+  "jql": "created >= -7d",
   "loadChildren": false,
   "fields": [],
-  "entry": "src/report.ts",
-  "space": { "project": "STARAPTEST", "issueType": "Story" }
+  "entry": "src/report.ts"
 }

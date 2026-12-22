@@ -6,8 +6,7 @@
  */
 import createJiraHelpers from '../../../src/jira-oidc-helpers/index';
 import { CORE_FIELDS } from '../../../src/stateful-data/core-fields';
-import { getSimplifiedIssueHierarchy } from '../../../src/stateful-data/jira-data-requests.js';
-import { createFullyInheritedConfig } from '../../../src/react/SettingsSidebar/components/TeamConfiguration/components/Teams/services/team-configuration/team-configuration/inheritance';
+import type { AllTeamData } from '../../../src/report-sdk/types';
 import { createNormalizeConfiguration } from '../../../src/react/SettingsSidebar/components/TeamConfiguration/components/Teams/shared/normalize';
 import type { JiraEnv, ReportConfig } from './project';
 
@@ -109,27 +108,10 @@ export async function connectJira(env: JiraEnv): Promise<JiraConnection> {
   return { siteUrl, restBase, via, jira, me, request };
 }
 
-/**
- * The fields the app loads for a site with no team settings saved (the defaults from Teams settings, e.g. "Start
- * date", "Story points"), plus the report's own. Saved team settings can change the app's list; add any field the
- * report reads to `fields` in report.config.json.
- */
-export async function fieldsToLoad(connection: JiraConnection, extra: string[] = []): Promise<string[]> {
-  let defaults: string[] = [];
-  try {
-    const jiraFields = await connection.jira.fetchJiraFields();
-    const hierarchy = await getSimplifiedIssueHierarchy({ jiraHelpers: connection.jira, isLoggedIn: true });
-    const teamData = createFullyInheritedConfig(
-      {} as never,
-      jiraFields as never,
-      hierarchy.map((type: { hierarchyLevel: number }) => type.hierarchyLevel.toString()),
-    );
-    defaults = (createNormalizeConfiguration(teamData) as { fields?: string[] }).fields ?? [];
-  } catch (error) {
-    console.warn(`report-sdk: couldn't work out the app's default fields (${(error as Error).message})`);
-  }
-  return [...new Set([...defaults, ...extra, ...CORE_FIELDS])];
-}
+/** The fields the app loads: those its Teams settings read, plus the report's own. */
+export const fieldsToLoad = (teamData: AllTeamData, extra: string[] = []): string[] => [
+  ...new Set([...createNormalizeConfiguration(teamData).fields, ...extra, ...CORE_FIELDS].filter(Boolean)),
+];
 
 export interface LoadedIssues {
   issues: unknown[];
@@ -138,8 +120,12 @@ export interface LoadedIssues {
 }
 
 /** The report's issues, loaded the way the app's Sources panel loads them. */
-export async function loadIssues(connection: JiraConnection, config: ReportConfig): Promise<LoadedIssues> {
-  const fields = await fieldsToLoad(connection, config.fields);
+export async function loadIssues(
+  connection: JiraConnection,
+  config: ReportConfig,
+  teamData: AllTeamData,
+): Promise<LoadedIssues> {
+  const fields = fieldsToLoad(teamData, config.fields);
   const request = {
     jql: config.jql,
     childJQL: config.childJql ? ` and ${config.childJql}` : '',

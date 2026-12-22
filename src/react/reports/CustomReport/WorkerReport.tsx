@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import type { MountedWorkerFrame } from '../../../report-sdk/host';
-import type { WorkerReportContext } from '../../../report-sdk/types';
+import type { WorkerReportContext, WorkerReportData } from '../../../report-sdk/types';
 
 import React, { useEffect, useRef, useState } from 'react';
 import SectionMessage from '@atlaskit/section-message';
@@ -24,6 +24,8 @@ export interface WorkerReportProps {
   /** Raw issues to send; `undefined` while they load. */
   issues: unknown[] | undefined;
   context: WorkerReportContext;
+  /** The same issues rolled up; `undefined` while its settings load. Nothing is sent until both are here. */
+  data: WorkerReportData | undefined;
   frameUrl?: string;
 }
 
@@ -32,7 +34,7 @@ export interface WorkerReportProps {
  * draws its output itself. Nothing the report draws reaches this page; the frame only tells it its height, errors and
  * warnings.
  */
-export const WorkerReport: FC<WorkerReportProps> = ({ code, issues, context, frameUrl = REPORT_FRAME_URL }) => {
+export const WorkerReport: FC<WorkerReportProps> = ({ code, issues, context, data, frameUrl = REPORT_FRAME_URL }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<MountedWorkerFrame | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -56,8 +58,8 @@ export const WorkerReport: FC<WorkerReportProps> = ({ code, issues, context, fra
   }, [code, frameUrl]);
 
   useEffect(() => {
-    if (issues) frameRef.current?.sendIssues(issues, context);
-  }, [issues, context, code, frameUrl]);
+    if (issues && data) frameRef.current?.sendIssues(issues, context, data);
+  }, [issues, context, data, code, frameUrl]);
 
   return (
     <>

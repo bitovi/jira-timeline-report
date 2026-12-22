@@ -441,6 +441,22 @@ test.describe('worker reports', () => {
     );
   });
 
+  test('receive the rolled-up data, team settings and theme with the issues', async ({ page }) => {
+    await openHarness(page);
+    await mount(
+      page,
+      workerReport(`
+        const { root, onIssues } = reportSdk.connectReport();
+        onIssues((issues, context, data) => {
+          root.textContent = [issues.length, data.rolledUp[0].key, data.rolledUp[0].due,
+            context.theme.ontrack.background, context.teamData.__GLOBAL__.defaults.tracks].join(' | ');
+        });`),
+      frameUrl(newToken()),
+    );
+    await sendIssues(page, ISSUES);
+    await expect(reportFrame(page).locator('body')).toContainText('3 | A-1 | 2026-12-31 | #1D7AFC | 2');
+  });
+
   test('ignore issues and open requests from any window but the app and the frame', async ({ page }) => {
     await openHarness(page);
     await page.evaluate(() => {

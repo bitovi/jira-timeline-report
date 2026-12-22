@@ -11,7 +11,7 @@
  * because its origin is opaque (`"null"`). Documented in docs/custom-reports-worker.md; update it with any change.
  */
 import type { AppToFrame, FrameToApp } from '../frame/protocol';
-import type { WorkerReportContext } from '../types';
+import type { WorkerReportContext, WorkerReportData } from '../types';
 import { jiraLink } from '../frame/links';
 
 /** A guard against a frame that reports absurd heights; the frame has its own guard against growth loops. */
@@ -39,8 +39,8 @@ export interface WorkerFrameOptions {
 
 export interface MountedWorkerFrame {
   iframe: HTMLIFrameElement;
-  /** Sends issues and context now if the frame is running, else as soon as it is. Latest wins. */
-  sendIssues(issues: unknown[], context: WorkerReportContext): void;
+  /** Sends issues, context and rolled-up data, in one message so they always match, now if the frame is running, else as soon as it is. Latest wins. */
+  sendIssues(issues: unknown[], context: WorkerReportContext, data: WorkerReportData): void;
   destroy(): void;
 }
 
@@ -127,8 +127,8 @@ export function mountWorkerFrame(
 
   return {
     iframe,
-    sendIssues(issues, context) {
-      pending = { type: 'issues', issues, context };
+    sendIssues(issues, context, data) {
+      pending = { type: 'issues', issues, context, data };
       if (running) post(pending);
     },
     destroy,

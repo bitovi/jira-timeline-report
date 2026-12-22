@@ -30,8 +30,13 @@ export const BRIDGE_VERSION = '1';
 export interface ReportContext {
   /** Per-level rollup calculations, from the report's saved Timing settings. */
   rollupLevels: RollupLevelAndCalculation[];
-  /** Team settings (fields, velocity, tracks …) as saved in the app. Absent → app defaults. */
+  /**
+   * Team settings (fields, velocity, tracks …) in effect: every team and level, with inherited values and defaults
+   * filled in. `__GLOBAL__` holds the settings for teams with none of their own. Absent → app defaults.
+   */
   teamData?: AllTeamData;
+  /** The app's status colors, by `RolledUpItem.status`. There is none for `unknown`. */
+  theme?: ReportTheme;
   /** The Jira site's base URL, for issue links. */
   baseUrl: string;
   /** "Compare to" moment, ISO string. */
@@ -45,6 +50,41 @@ export interface ReportContext {
  * (spec/045 § 0 row 7); adding an optional field isn't one.
  */
 export const REPORT_CONTEXT_VERSION = 1;
+
+export type ReportTheme = Record<string, { background: string; text: string }>;
+
+/**
+ * One issue as the app rolls it up. A public contract, not the app's internal shape: adding a field is fine, but
+ * renaming or removing one breaks published reports. Dates are `YYYY-MM-DD`, like Jira's own date fields.
+ */
+export interface RolledUpItem {
+  /** Matches the raw issue's `key`. */
+  key: string;
+  type: string;
+  summary: string;
+  hierarchyLevel: number;
+  parentKey: string | null;
+  /** The loaded issues directly under this one. */
+  childKeys: string[];
+  team: string;
+  start: string | null;
+  due: string | null;
+  /** The dates as of `context.compareTo`; `null` if the issue didn't exist then. */
+  lastPeriod: { start: string | null; due: string | null } | null;
+  /** `complete`, `blocked`, `warning`, `behind`, `ahead`, `new`, `notstarted`, `ontrack` or `unknown` (no dates). */
+  status: string;
+  /** Why it has that status, in words. */
+  statusReason: string | null;
+  completedWorkingDays: number;
+  /** Can be 0: check before dividing for % complete. */
+  totalWorkingDays: number;
+}
+
+/** What a worker report's `onIssues` listener receives as its third argument. */
+export interface WorkerReportData {
+  /** One entry per issue, calculated by the app like the built-in reports, with the site's timing and team settings. */
+  rolledUp: RolledUpItem[];
+}
 
 /** What a worker report's `onIssues` listener receives as its second argument. */
 export type WorkerReportContext = ReportContext & { version: typeof REPORT_CONTEXT_VERSION };

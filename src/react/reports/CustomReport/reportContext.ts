@@ -1,5 +1,10 @@
 import type { RollupLevelAndCalculation } from '../../../jira/shared/types';
-import { REPORT_CONTEXT_VERSION, type WorkerReportContext } from '../../../report-sdk/types';
+import {
+  REPORT_CONTEXT_VERSION,
+  type AllTeamData,
+  type ReportTheme,
+  type WorkerReportContext,
+} from '../../../report-sdk/types';
 
 /** Fifteen days, `compareTo`'s default in route data. */
 const DEFAULT_COMPARE_TO_SECONDS = 15 * 24 * 60 * 60;
@@ -10,6 +15,8 @@ export interface ReportContextSources {
   /** Route data's `compareTo`: how far back to compare, in seconds. */
   compareToSeconds: number | undefined;
   baseUrl: string;
+  teamData: AllTeamData;
+  theme: ReportTheme;
   now?: Date;
 }
 
@@ -22,6 +29,8 @@ export function buildReportContext({
   roundTo,
   compareToSeconds,
   baseUrl,
+  teamData,
+  theme,
   now = new Date(),
 }: ReportContextSources): WorkerReportContext {
   const seconds = Number.isFinite(compareToSeconds) ? Number(compareToSeconds) : DEFAULT_COMPARE_TO_SECONDS;
@@ -31,5 +40,7 @@ export function buildReportContext({
     roundTo: roundTo || 'day',
     compareTo: new Date(now.getTime() - seconds * 1000).toISOString(),
     baseUrl,
+    teamData: JSON.parse(JSON.stringify(teamData)),
+    theme,
   };
 }

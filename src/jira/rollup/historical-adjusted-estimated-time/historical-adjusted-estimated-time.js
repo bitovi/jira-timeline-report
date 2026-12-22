@@ -1,6 +1,9 @@
 import { rollupGroupedHierarchy, groupIssuesByHierarchyLevelOrType, zipRollupDataOntoGroupedData } from '../rollup';
-import { jStat } from 'jstat';
+import jstat from 'jstat';
 import { defineFeatureFlag } from '../../../shared/feature-flag';
+
+// CommonJS: Node (report-sdk dev) has no named export for it. See utils/math/confidence.js.
+const { jStat } = jstat;
 
 export const FEATURE_HISTORICALLY_ADJUSTED_ESTIMATES = defineFeatureFlag(
   'historicallyAdjustedEstimates',

@@ -37,7 +37,9 @@ Same code as production, by construction:
 | `report-sdk publish [dir]` | `build`, then creates or updates the saved report in the Reports space and uploads `report.html` as a new attachment (newest wins). It writes the report id back to `report.config.json` and prints the links.                                            |
 
 `report.config.json` (in the report's folder):
-`{ name, jql, loadChildren?, fields?, space: { project, issueType }, reportId? }`.
+`{ name, jql, loadChildren?, fields?, space?: { project, issueType }, reportId?, reportSite? }`. `publish` looks up the
+Reports space from the web app's settings on the site; `space` overrides it, and is needed on a site that only uses the
+Jira app. It refuses to publish a `reportId` to a site other than its `reportSite`.
 
 ## Token handling (decision D1)
 
@@ -72,6 +74,7 @@ security boundary: the sandbox is.
 ## Not in v1
 
 - An npm package, and Python.
-- Team settings and theme in the context (decision #9: additive optional fields, after this).
+- Saved Timing settings in `dev` (it uses the app's defaults). Team settings, theme and rolled-up data were added on 21
+  Dec: [rolled-up-data.md](./rolled-up-data.md).
 - The app re-running `check` on open.
 - Write capabilities (design note D3).

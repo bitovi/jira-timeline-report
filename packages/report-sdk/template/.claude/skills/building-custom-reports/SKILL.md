@@ -19,21 +19,29 @@ frame. It receives the saved report's issues and settings and draws plain HTML. 
 3. **Iterate** in `src/` with `npm run dev` open. Each save rebuilds, runs the check and reloads the page. The page
    shows the check's errors and warnings, the report's own errors and anything the frame dropped.
 4. **Check.** `npm run check` must have no errors. Warnings are things the sandbox will drop; fix them or accept them.
-5. **Publish** only when the user asks: `npm run publish`. The first run creates the saved report in the Reports
-   space (`space` in the config) and writes its `reportId` back to the config; later runs update it and attach a new
-   `report.html` (the app runs the newest). It prints the work item and how to open the report.
+5. **Publish** only when the user asks: `npm run publish`. The first run creates the saved report in the site's
+   Reports space and writes its `reportId` and `reportSite` back to the config; later runs update it and attach a new
+   `report.html` (the app runs the newest). If it can't find the Reports space, ask the user which one the site uses and
+   set `"space": { "project": "<KEY>", "issueType": "<type>" }`. If it says the report is on another site, ask the user;
+   don't remove `reportId` yourself. It prints the work item and how to open the report.
 
 ## The contract
 
 ```ts
 const { root, onIssues } = reportSdk.connectReport(); // injected by the app; never import or bundle an SDK
-onIssues((issues, context) => {
+onIssues((issues, context, data) => {
   // issues: the JQL's issues, fields keyed by display name: issue.fields.Summary, issue.fields.Status.name,
   //         issue.fields['Issue Type'].name, issue.fields.Parent?.key, issue.fields['Start date'], …
-  // context: { version: 1, baseUrl, compareTo, roundTo, rollupLevels }
+  // context: { version: 1, baseUrl, compareTo, roundTo, rollupLevels, teamData, theme }
+  //          theme: status → { background, text }; teamData: team → level or "defaults" → settings
+  // data.rolledUp: one entry per issue, matched by key: { key, type, summary, hierarchyLevel, parentKey, childKeys, team,
+  //          start, due, lastPeriod, status, statusReason, completedWorkingDays, totalWorkingDays }
   root.innerHTML = '…'; // or DOM calls, or React 19 / Preact rendering into root
 });
 ```
+
+**Don't write your own rollup.** For a parent's dates, status or % complete, use `data.rolledUp`: it follows the site's
+timing and team settings and matches the built-in reports. `totalWorkingDays` can be 0. Dates are `YYYY-MM-DD`.
 
 `onIssues` runs again whenever the issues or settings change: redraw from scratch, keep your own UI state (filters,
 sort) in variables. Types are in `src/report-sdk.d.ts`.

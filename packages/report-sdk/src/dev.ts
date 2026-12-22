@@ -2,7 +2,8 @@
  * `dev`: a local page that runs the report the way the app does (author-harness.md).
  *
  * - The real `report-frame.html` and its script, from `vite-plugin-report-frame.ts`: same sandbox, CSP, renderer, SDK.
- * - The page mounts it with the app's own `mountWorkerFrame` and builds the context with the app's `buildReportContext`.
+ * - The page mounts it with the app's own `mountWorkerFrame`. The context and rolled-up data come from the app's own code
+ *   too, with the site's saved team settings and theme (`settings.ts`).
  * - `/__report` builds the report and runs the check on every request; a save under the report's folder reloads the
  *   page. `/__issues` loads issues in Node, with the token, so the token never reaches the browser.
  */
@@ -10,11 +11,13 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Plugin } from 'vite';
 
+import type { WorkerReportContext, WorkerReportData } from '../../../src/report-sdk/types';
 import { reportFramePlugin } from '../../../vite-plugin-report-frame';
 import { buildReport } from './build';
 import { connectJira, loadIssues, type JiraConnection } from './jira';
 import { CONFIG_FILE, hasToken, loadProject, type Project } from './project';
 import { SAMPLE_BASE_URL, sampleIssues } from './sample-data';
+import { buildReportInput, loadSettings, sampleSettings } from './settings';
 
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 const PAGE = fileURLToPath(new URL('../dev-page', import.meta.url));
@@ -24,6 +27,10 @@ const ALLOWED = [PAGE, `${REPO}src`, `${REPO}node_modules`];
 export interface IssuesPayload {
   source: 'live' | 'sample';
   issues: unknown[];
+  context: WorkerReportContext;
+  data: WorkerReportData;
+  /** Why the settings may differ from the app's. */
+  note?: string;
   baseUrl: string;
   jql: string;
   site?: string;
@@ -39,6 +46,11 @@ const json = (res: import('node:http').ServerResponse, status: number, body: unk
   res.end(JSON.stringify(body));
 };
 
+const samplePayload = () => {
+  const issues = sampleIssues();
+  return { issues, baseUrl: SAMPLE_BASE_URL, ...buildReportInput(issues, SAMPLE_BASE_URL, sampleSettings()) };
+};
+
 function harness(project: Project): Plugin {
   let connection: Promise<JiraConnection> | undefined;
   let issues: Promise<IssuesPayload> | undefined;
@@ -47,19 +59,28 @@ function harness(project: Project): Plugin {
     const { config, env } = project;
     const loadedAt = new Date().toISOString();
     if (!hasToken(env)) {
-      return { source: 'sample', issues: sampleIssues(), baseUrl: SAMPLE_BASE_URL, jql: config.jql, loadedAt };
+      return { source: 'sample', ...samplePayload(), jql: config.jql, loadedAt };
     }
     try {
       connection ??= connectJira(env);
       const conn = await connection;
-      const loaded = await loadIssues(conn, config);
-      return { source: 'live', ...loaded, jql: config.jql, site: conn.siteUrl, loadedAt };
+      const settings = await loadSettings(conn.jira);
+      const loaded = await loadIssues(conn, config, settings.teamData);
+      const input = buildReportInput(loaded.issues, loaded.baseUrl, settings);
+      return {
+        source: 'live',
+        ...loaded,
+        ...input,
+        note: settings.note,
+        jql: config.jql,
+        site: conn.siteUrl,
+        loadedAt,
+      };
     } catch (error) {
       connection = undefined;
       return {
         source: 'sample',
-        issues: sampleIssues(),
-        baseUrl: SAMPLE_BASE_URL,
+        ...samplePayload(),
         jql: config.jql,
         loadedAt,
         error: `Live data failed, showing sample data: ${(error as Error).message}`,

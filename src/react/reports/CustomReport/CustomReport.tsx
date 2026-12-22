@@ -1,7 +1,8 @@
 import type { FC } from 'react';
 import type { CanObservable } from '../../hooks/useCanObservable';
 import type { RollupLevelAndCalculation } from '../../../jira/shared/types';
-import type { WorkerReportContext } from '../../../report-sdk/types';
+import type { NormalizeIssueConfig } from '../../../jira/normalized/normalize';
+import type { AllTeamData, ReportTheme, WorkerReportContext, WorkerReportData } from '../../../report-sdk/types';
 
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import SectionMessage from '@atlaskit/section-message';
@@ -13,6 +14,7 @@ import { REPORT_FILENAME, extractWorkerCode, readFileDeclaration } from '../../.
 import { useReportFile } from './useReportFile';
 import { WorkerReport } from './WorkerReport';
 import { buildReportContext } from './reportContext';
+import { rollUpForReport } from './rolledUp';
 
 /** `rawIssuesRequestData` on routeData: the raw issues the report's Sources load. */
 export interface RawIssuesRequestData {
@@ -23,7 +25,11 @@ export interface CustomReportProps {
   rawIssuesRequestDataObs: CanObservable<RawIssuesRequestData | undefined>;
   savedReportIdObs: CanObservable<string | undefined>;
   /** The report's settings, sent to it as its context. Absent → defaults. */
-  rollupTimingLevelsAndCalculationsObs?: CanObservable<RollupLevelAndCalculation[] | undefined>;
+  issueTimingCalculationsObs?: CanObservable<RollupLevelAndCalculation[] | undefined>;
+  /** Route data's `normalizeConfiguration`: how to read issues under the site's team settings. */
+  normalizeConfigurationObs?: CanObservable<Partial<NormalizeIssueConfig> | undefined>;
+  theme: ReportTheme;
+  teamData: AllTeamData;
   roundToObs?: CanObservable<string | undefined>;
   /** Route data's `compareTo`, in seconds. */
   compareToObs?: CanObservable<number | undefined>;
@@ -50,13 +56,16 @@ const useBaseUrl = (serverInfoPromise: Promise<{ baseUrl: string }> | undefined)
 
 /** The context a worker report receives with its issues (spec/045 § 0 row 7). */
 const useReportContext = (props: CustomReportProps): WorkerReportContext => {
-  const rollupLevels = useCanObservable(props.rollupTimingLevelsAndCalculationsObs ?? NONE);
+  // Every level, not the shell's `rollupTimingLevelsAndCalculations`: that is trimmed to "Report on", which a custom
+  // report has no control for but a saved one may still carry in its settings.
+  const rollupLevels = useCanObservable(props.issueTimingCalculationsObs ?? NONE);
   const roundTo = useCanObservable(props.roundToObs ?? NONE);
   const compareToSeconds = useCanObservable(props.compareToObs ?? NONE);
   const baseUrl = useBaseUrl(props.serverInfoPromise);
+  const { theme, teamData } = props;
   return useMemo(
-    () => buildReportContext({ rollupLevels, roundTo, compareToSeconds, baseUrl }),
-    [rollupLevels, roundTo, compareToSeconds, baseUrl],
+    () => buildReportContext({ rollupLevels, roundTo, compareToSeconds, baseUrl, teamData, theme }),
+    [rollupLevels, roundTo, compareToSeconds, baseUrl, teamData, theme],
   );
 };
 
@@ -83,16 +92,33 @@ const useRawIssues = (requestData: RawIssuesRequestData | undefined): unknown[] 
   return issues;
 };
 
+/** The app's rollup of exactly these issues; `undefined` until the settings it needs have loaded. */
+const useReportData = (
+  props: CustomReportProps,
+  issues: unknown[] | undefined,
+  { rollupLevels, compareTo, roundTo }: WorkerReportContext,
+): WorkerReportData | undefined => {
+  const config = useCanObservable(props.normalizeConfigurationObs ?? NONE);
+  return useMemo(
+    () =>
+      issues && config && rollupLevels.length
+        ? { rolledUp: rollUpForReport(issues, config, { rollupLevels, compareTo, roundTo }) }
+        : undefined,
+    [issues, config, rollupLevels, compareTo, roundTo],
+  );
+};
+
 /**
  * The `custom` report type (spec/045-vibe-coded-reports): runs the `report.html` attached to the open saved report's
- * work item as a worker report, in the sandboxed report frame, and sends it the raw issues the report's Sources load
- * and the report's settings as its context, again whenever either changes.
+ * work item as a worker report, in the sandboxed report frame, and sends it the raw issues the report's Sources load,
+ * the app's rollup of them, and the settings as its context, again whenever any of them changes.
  */
 export const CustomReport: FC<CustomReportProps> = (props) => {
   const { rawIssuesRequestDataObs, savedReportIdObs } = props;
   const reportId = useCanObservable(savedReportIdObs);
   const issues = useRawIssues(useCanObservable(rawIssuesRequestDataObs));
   const context = useReportContext(props);
+  const data = useReportData(props, issues, context);
 
   if (!reportId) {
     return (
@@ -105,7 +131,7 @@ export const CustomReport: FC<CustomReportProps> = (props) => {
 
   return (
     <Suspense fallback="Loading the custom report…">
-      <CustomReportFile reportId={reportId} issues={issues} context={context} />
+      <CustomReportFile reportId={reportId} issues={issues} context={context} data={data} />
     </Suspense>
   );
 };
@@ -113,9 +139,10 @@ export const CustomReport: FC<CustomReportProps> = (props) => {
 interface RunnerProps {
   issues: unknown[] | undefined;
   context: WorkerReportContext;
+  data: WorkerReportData | undefined;
 }
 
-const CustomReportFile: FC<RunnerProps & { reportId: string }> = ({ reportId, issues, context }) => {
+const CustomReportFile: FC<RunnerProps & { reportId: string }> = ({ reportId, issues, context, data }) => {
   const file = useReportFile(reportId);
 
   if (file.kind === 'no-work-item') {
@@ -146,13 +173,13 @@ const CustomReportFile: FC<RunnerProps & { reportId: string }> = ({ reportId, is
         {attachment.author?.displayName ? `, uploaded by ${attachment.author.displayName}` : ''}
         {Number.isNaN(uploaded.getTime()) ? '' : ` on ${uploaded.toLocaleString()}`}
       </p>
-      <ReportRunner html={file.html} issues={issues} context={context} />
+      <ReportRunner html={file.html} issues={issues} context={context} data={data} />
     </div>
   );
 };
 
 /** Runs the file as a worker report, or says why it can't (see `readFileDeclaration`). */
-const ReportRunner: FC<RunnerProps & { html: string }> = ({ html, issues, context }) => {
+const ReportRunner: FC<RunnerProps & { html: string }> = ({ html, issues, context, data }) => {
   let message: string | undefined;
   let code: string | undefined;
   try {
@@ -170,5 +197,5 @@ const ReportRunner: FC<RunnerProps & { html: string }> = ({ html, issues, contex
       </SectionMessage>
     );
   }
-  return <WorkerReport code={code} issues={issues} context={context} />;
+  return <WorkerReport code={code} issues={issues} context={context} data={data} />;
 };

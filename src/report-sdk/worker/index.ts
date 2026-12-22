@@ -4,7 +4,7 @@
  * bundle it; they call the global:
  *
  *   const { root, onIssues } = reportSdk.connectReport();
- *   onIssues((issues, context) => { root.textContent = `${issues.length} issues`; });
+ *   onIssues((issues, context, data) => { root.textContent = `${issues.length} issues`; });
  *
  * Framework-neutral on purpose: Remote DOM's fake DOM, `@quilted/threads`, the style and form-control shims, event
  * re-dispatch and `connectReport`. Never React or another UI framework: reports bundle their own (React 19, Preact,
@@ -19,13 +19,13 @@ import '@remote-dom/core/polyfill';
 import { BatchingRemoteConnection, RemoteRootElement, updateRemoteElementProperty } from '@remote-dom/core/elements';
 import { ThreadMessagePort } from '@quilted/threads';
 import type { ControlState, FrameApi, WorkerApi } from '../frame/protocol';
-import type { WorkerReportContext } from '../types';
+import type { WorkerReportContext, WorkerReportData } from '../types';
 import { fillDomGaps } from './dom-gaps';
 import { installStyleShim } from './style-shim';
 import { installFormControls } from './form-controls';
 import { dispatchForwarded, processedSeq, trackListenedEvents } from './events';
 
-type IssuesListener = (issues: unknown[], context: WorkerReportContext) => void;
+type IssuesListener = (issues: unknown[], context: WorkerReportContext, data: WorkerReportData) => void;
 
 export interface ConnectedReport {
   /** Everything drawn inside it is shown in the frame. Drawing before the issues arrive is fine. */
@@ -71,12 +71,12 @@ const ensureRoot = () => {
 };
 
 const listeners = new Set<IssuesListener>();
-let latest: { issues: unknown[]; context: WorkerReportContext } | undefined;
+let latest: { issues: unknown[]; context: WorkerReportContext; data: WorkerReportData } | undefined;
 
 // A listener's error surfaces as the worker's own error, which the frame reports to the app.
 const call = (listener: IssuesListener) => {
   try {
-    if (latest) listener(latest.issues, latest.context);
+    if (latest) listener(latest.issues, latest.context, latest.data);
   } catch (error) {
     setTimeout(() => {
       throw error;
@@ -115,8 +115,8 @@ const api: WorkerApi = {
   async render(remote) {
     ensureRoot().connect(new BatchingRemoteConnection(remote));
   },
-  async setIssues(issues, context) {
-    latest = { issues, context };
+  async setIssues(issues, context, data) {
+    latest = { issues, context, data };
     listeners.forEach(call);
   },
   async dispatch(summary) {

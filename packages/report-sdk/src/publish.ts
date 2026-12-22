@@ -11,6 +11,7 @@ import { buildReport, writeReport } from './build';
 import { formatResult } from './check';
 import { connectJira, uploadReportHtml } from './jira';
 import { saveConfig, type Project } from './project';
+import { assertSameSite, lookUpReportsSpace, resolveReportsSpace, siteHost } from './reports-space';
 import { queryParamsFor } from './saved-report';
 
 export interface Published {
@@ -23,12 +24,7 @@ export interface Published {
 
 export async function publish(project: Project, log: (line: string) => void = console.log): Promise<Published> {
   const { config } = project;
-  if (!config.space?.project || !config.space?.issueType) {
-    throw new Error(
-      'Set "space": { "project": "<KEY>", "issueType": "<type>" } in report.config.json: the Reports space chosen in ' +
-        'Status Reports → Settings → Storage.',
-    );
-  }
+  if (project.env.JIRA_SITE) assertSameSite(config, project.env.JIRA_SITE);
 
   const built = await buildReport(project);
   log(formatResult(built.check));
@@ -36,14 +32,22 @@ export async function publish(project: Project, log: (line: string) => void = co
   const file = writeReport(project, built.html);
 
   const connection = await connectJira(project.env);
+  const space = await resolveReportsSpace(config.space, () => lookUpReportsSpace(connection.jira), log);
   const backend = createSpaceReportsBackend(connection.jira as never, {
-    spaceName: config.space.project,
-    spaceType: config.space.issueType,
+    spaceName: space.project,
+    spaceType: space.issueType,
   });
 
   const existing = config.reportId ? (await backend.readAll())[config.reportId] : undefined;
   if (config.reportId && !existing) {
-    log(`report-sdk: no saved report ${config.reportId} in ${config.space.project}; creating a new one.`);
+    // A config from before `reportSite` was saved: the id may belong to another site, so don't replace it.
+    if (!config.reportSite) {
+      throw new Error(
+        `No saved report ${config.reportId} in ${space.project} on ${siteHost(connection.siteUrl)}. If it's on another ` +
+          'site, change JIRA_SITE; to create a new report here, remove "reportId" from report.config.json.',
+      );
+    }
+    log(`report-sdk: no saved report ${config.reportId} in ${space.project}; creating a new one.`);
   }
   const now = new Date().toISOString();
   const report: Report = existing
@@ -58,10 +62,13 @@ export async function publish(project: Project, log: (line: string) => void = co
       };
   await backend.upsert(report, { [report.id]: report });
   const issueKey = await backend.workItemKey?.(report.id);
-  if (!issueKey) throw new Error(`Saved the report, but couldn't find its work item in ${config.space.project}.`);
+  if (!issueKey) throw new Error(`Saved the report, but couldn't find its work item in ${space.project}.`);
 
   const attachment = await uploadReportHtml(connection, issueKey, built.html);
-  if (config.reportId !== report.id) saveConfig(project, { reportId: report.id });
+  const reportSite = siteHost(connection.siteUrl);
+  if (config.reportId !== report.id || config.reportSite !== reportSite) {
+    saveConfig(project, { reportId: report.id, reportSite });
+  }
 
   return { reportId: report.id, issueKey, attachmentId: attachment.id, created: !existing, file };
 }

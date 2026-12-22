@@ -16,9 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 import { buildReport, writeReport } from '../src/build';
 import { formatResult } from '../src/check';
-import { dev } from '../src/dev';
 import { CONFIG_FILE, loadProject } from '../src/project';
-import { publish } from '../src/publish';
 
 const SDK = fileURLToPath(new URL('..', import.meta.url));
 const REPO = resolve(SDK, '../..');
@@ -74,6 +72,7 @@ async function main() {
       return;
     }
     case 'dev': {
+      const { dev } = await import('../src/dev'); // see `publish`
       await dev(loadProject(dir), { port: Number(flagValue('--port') ?? 5180), open: flags.has('--open') });
       return;
     }
@@ -92,6 +91,9 @@ async function main() {
     }
     case 'publish': {
       const project = loadProject(dir);
+      // Loaded only here: it imports the app's storage code, which logs its feature flags to stdout on load, and that
+      // would corrupt the JSON that `check --json` and the hooks print.
+      const { publish } = await import('../src/publish');
       const result = await publish(project);
       const site = project.env.JIRA_SITE?.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
       console.log(

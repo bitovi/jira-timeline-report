@@ -10,6 +10,8 @@ const CONTEXT: WorkerReportContext = {
   roundTo: 'day',
 };
 
+const DATA = { rolledUp: [] };
+
 const mount = (options: Partial<WorkerFrameOptions> = {}) => {
   const container = document.createElement('div');
   document.body.append(container);
@@ -41,17 +43,17 @@ describe('mountWorkerFrame', () => {
   it('sends the code once the frame is ready, then the latest issues', () => {
     const { frame, postMessage, fromFrame } = mount();
 
-    frame.sendIssues([{ key: 'A-1' }], CONTEXT);
-    frame.sendIssues([{ key: 'A-2' }], CONTEXT);
+    frame.sendIssues([{ key: 'A-1' }], CONTEXT, DATA);
+    frame.sendIssues([{ key: 'A-2' }], CONTEXT, DATA);
     expect(postMessage).not.toHaveBeenCalled();
 
     fromFrame({ type: 'ready' });
-    frame.sendIssues([{ key: 'A-3' }], CONTEXT);
+    frame.sendIssues([{ key: 'A-3' }], CONTEXT, DATA);
 
     expect(postMessage.mock.calls.map(([message]) => message)).toEqual([
       { type: 'mount', code: 'report()' },
-      { type: 'issues', issues: [{ key: 'A-2' }], context: CONTEXT },
-      { type: 'issues', issues: [{ key: 'A-3' }], context: CONTEXT },
+      { type: 'issues', issues: [{ key: 'A-2' }], context: CONTEXT, data: DATA },
+      { type: 'issues', issues: [{ key: 'A-3' }], context: CONTEXT, data: DATA },
     ]);
   });
 
@@ -99,7 +101,7 @@ describe('mountWorkerFrame', () => {
 
     frame.iframe.dispatchEvent(new Event('load'));
     frame.iframe.dispatchEvent(new Event('load'));
-    frame.sendIssues([], CONTEXT);
+    frame.sendIssues([], CONTEXT, DATA);
 
     expect(postMessage).not.toHaveBeenCalled();
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/replaced/) }));
@@ -128,7 +130,7 @@ describe('mountWorkerFrame', () => {
   it('opens a work-item link the user clicked, after checking it against the context’s site', () => {
     const onOpen = vi.fn();
     const { frame, fromFrame, onWarn } = mount({ onOpen });
-    frame.sendIssues([], CONTEXT);
+    frame.sendIssues([], CONTEXT, DATA);
     fromFrame({ type: 'ready' });
 
     fromFrame({ type: 'open', url: 'https://example.atlassian.net/browse/IMP-7' });
@@ -145,7 +147,7 @@ describe('mountWorkerFrame', () => {
     const { frame, fromFrame } = mount({ onOpen });
     fromFrame({ type: 'ready' });
     fromFrame({ type: 'open', url: 'https://example.atlassian.net/browse/IMP-7' });
-    frame.sendIssues([], CONTEXT);
+    frame.sendIssues([], CONTEXT, DATA);
     fromFrame({ type: 'open', url: 'https://example.atlassian.net/browse/IMP-7' }, window);
 
     expect(onOpen).not.toHaveBeenCalled();

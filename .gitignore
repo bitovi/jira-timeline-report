@@ -3,6 +3,7 @@ node_modules/
 .env*
 .env.local
 !/playwright/.env*
+!/packages/report-sdk/template/.env.local.example
 .env.mis
 .DS_Store
 

@@ -18,10 +18,15 @@ export interface ReportConfig {
   fields?: string[];
   /** The report's code. Default `src/report.ts`. */
   entry?: string;
-  /** The Reports space the saved report lives in (Status Reports → Settings → Storage). */
+  /**
+   * Overrides the Reports space (Status Reports → Settings → Storage). Normally left out: `publish` looks it up on the
+   * site (`reports-space.ts`). Needed on a site that only uses the Jira app, whose settings a token can't read.
+   */
   space?: { project: string; issueType: string };
   /** Set by `publish` on the first run; later runs update that saved report. */
   reportId?: string;
+  /** The site `reportId` is on (e.g. `acme.atlassian.net`). Set by `publish`, which refuses another site. */
+  reportSite?: string;
 }
 
 export interface JiraEnv {

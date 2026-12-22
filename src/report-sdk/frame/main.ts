@@ -75,7 +75,7 @@ function start() {
   new ResizeObserver(() => size.update()).observe(document.documentElement);
 
   const sendIssues = () => {
-    if (thread && issues) thread.imports.setIssues(issues.issues, issues.context).catch(() => {});
+    if (thread && issues) thread.imports.setIssues(issues.issues, issues.context, issues.data).catch(() => {});
   };
 
   function startWorker(code: string) {

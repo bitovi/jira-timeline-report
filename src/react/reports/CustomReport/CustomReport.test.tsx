@@ -9,8 +9,12 @@ import { CustomReport } from './CustomReport';
 let file: ReportFile;
 vi.mock('./useReportFile', () => ({ useReportFile: () => file }));
 vi.mock('./WorkerReport', () => ({
-  WorkerReport: ({ code, issues, context }: { code: string; issues?: unknown[]; context: { version: number } }) => (
-    <div data-testid="worker">{`${code} / ${issues ? issues.length : 'loading'} issues / v${context.version}`}</div>
+  WorkerReport: ({ code, issues, context, data }: any) => (
+    <div data-testid="worker">
+      {`${code} / ${issues ? issues.length : 'loading'} issues / v${context.version} / ` +
+        `levels ${context.rollupLevels.map((level: any) => level.type)} / ${context.theme.ontrack.background} / ` +
+        `rolled up ${data ? data.rolledUp.map((item: any) => item.key) : 'loading'}`}
+    </div>
   ),
 }));
 
@@ -30,11 +34,36 @@ const readyFile = (html: string): ReportFile => ({
   },
 });
 
-const renderReport = (reportId: string | undefined, issuesPromise: Promise<unknown[]> = Promise.resolve([])) =>
+const LEVELS = [
+  { type: 'Epic', hierarchyLevel: 1, calculation: 'widestRange' },
+  { type: 'Story', hierarchyLevel: 0, calculation: 'parentOnly' },
+];
+const issue = (key: string) => ({
+  id: key,
+  key,
+  fields: {
+    Summary: key,
+    'Issue Type': { name: 'Story', hierarchyLevel: 0 },
+    Status: { name: 'To Do', statusCategory: { name: 'To Do' } },
+    Created: '2026-01-01T00:00:00.000Z',
+    'Fix versions': [],
+  },
+  changelog: [],
+});
+
+const renderReport = (
+  reportId: string | undefined,
+  issuesPromise: Promise<unknown[]> = Promise.resolve([]),
+  config: unknown = {},
+) =>
   render(
     <CustomReport
       savedReportIdObs={(value as any).with(reportId)}
       rawIssuesRequestDataObs={(value as any).with({ issuesPromise })}
+      issueTimingCalculationsObs={(value as any).with(LEVELS)}
+      normalizeConfigurationObs={(value as any).with(config)}
+      theme={{ ontrack: { background: '#1D7AFC', text: '#ffffff' } }}
+      teamData={{} as never}
     />,
   );
 
@@ -62,10 +91,19 @@ describe('<CustomReport>', () => {
 
   it('runs a worker report with the raw issues and its context, and says where it came from', async () => {
     file = readyFile(WORKER_FILE);
-    renderReport('r1', Promise.resolve([{ key: 'IMP-99' }, { key: 'IMP-100' }]));
+    renderReport('r1', Promise.resolve([issue('IMP-99'), issue('IMP-100')]));
 
     expect(screen.getByText(/report\.html from RPT-7, uploaded by Ada/)).toBeInTheDocument();
-    expect(await screen.findByText('draw() / 2 issues / v1')).toBeInTheDocument();
+    expect(
+      await screen.findByText('draw() / 2 issues / v1 / levels Epic,Story / #1D7AFC / rolled up IMP-99,IMP-100'),
+    ).toBeInTheDocument();
+  });
+
+  it('holds the rolled-up data back until the team settings have loaded, rather than sending it empty', async () => {
+    file = readyFile(WORKER_FILE);
+    renderReport('r1', Promise.resolve([issue('IMP-99')]), null);
+
+    expect(await screen.findByText(/1 issues.*rolled up loading/)).toBeInTheDocument();
   });
 
   it('refuses a file with no worker declaration: iframe reports are shelved', () => {

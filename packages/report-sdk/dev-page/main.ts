@@ -1,9 +1,9 @@
 /**
- * The dev page: mounts the report like `WorkerReport.tsx` does in the app, with the app's own `mountWorkerFrame`
- * and `buildReportContext`. Everything else here is only what an author needs to see.
+ * The dev page: mounts the report like `WorkerReport.tsx` does in the app, with the app's own `mountWorkerFrame`. The
+ * dev server builds what it sends, with the app's own code. Everything else here is only what an author needs to see.
  */
 import { mountWorkerFrame } from '@app/report-sdk/host/worker-frame';
-import { buildReportContext } from '@app/react/reports/CustomReport/reportContext';
+import type { WorkerReportContext, WorkerReportData } from '@app/report-sdk/types';
 
 interface Finding {
   severity: 'error' | 'warning';
@@ -22,6 +22,9 @@ interface ReportPayload {
 interface IssuesPayload {
   source: 'live' | 'sample';
   issues: unknown[];
+  context: WorkerReportContext;
+  data: WorkerReportData;
+  note?: string;
   baseUrl: string;
   jql: string;
   site?: string;
@@ -71,6 +74,7 @@ async function start() {
   jql.textContent = data.jql;
   $('data').append(dataText, jql);
   if (data.error) message('warning', data.error);
+  if (data.note) message('warning', data.note);
   if (data.source === 'sample' && !data.error) {
     message('info', 'Sample data. For live data, put JIRA_SITE, JIRA_EMAIL and JIRA_API_TOKEN in .env.local.');
   }
@@ -104,15 +108,7 @@ async function start() {
     onWarn: (text) => message('warning', 'Dropped by the frame', [text]),
     onOpen: (url) => window.open(url, '_blank', 'noopener,noreferrer'),
   });
-  frame.sendIssues(
-    data.issues,
-    buildReportContext({
-      rollupLevels: undefined,
-      roundTo: undefined,
-      compareToSeconds: undefined,
-      baseUrl: data.baseUrl,
-    }),
-  );
+  frame.sendIssues(data.issues, data.context, data.data);
   (window as unknown as { __reportFrame: unknown }).__reportFrame = frame;
 }
 

@@ -5,6 +5,9 @@ contracts, gotchas; §10 "First slice" describes what exists) → the
 [building-custom-reports](../../.claude/skills/building-custom-reports/SKILL.md) skill (how to make and
 check a custom report against a real Jira site).
 
+> **Added 21 Dec 2026:** worker reports also get rolled-up data, theme colors and team settings. See
+> [rolled-up-data.md](./rolled-up-data.md).
+
 ## 1. Where things stand
 
 **Working end to end on the web app (bitovi-training), verified 6 Dec:** an agent using the Atlassian

@@ -35,7 +35,7 @@ npm run dev                         # http://127.0.0.1:5180
    app and the same live data, so what you see is what viewers get.
 3. **Check:** `npm run check`. It catches network calls, `eval` and the like, with the file and line. It's an early
    warning only; the sandbox is what keeps reports safe.
-4. **Publish:** `npm run publish`. It creates the saved report in your Reports space (`space` in the config) the first
+4. **Publish:** `npm run publish`. It creates the saved report in your site's Reports space the first
    time, and updates it after that. Each publish attaches a new `report.html`; the newest one runs.
 
 The template comes with a `CLAUDE.md`, a `building-custom-reports` skill and hooks, so a coding agent such as Claude
@@ -45,13 +45,16 @@ Code follows the same flow and runs the check after every edit. More: [packages/
 
 ```ts
 const { root, onIssues } = reportSdk.connectReport(); // provided by the app; don't bundle an SDK
-onIssues((issues, context) => {
+onIssues((issues, context, data) => {
   // issues: each with key and fields by display name, e.g. issue.fields.Summary, issue.fields.Status.name
-  // context: { baseUrl, compareTo, roundTo, rollupLevels, version }
+  // context: { baseUrl, compareTo, roundTo, rollupLevels, teamData, theme, version }
+  // data.rolledUp: the same issues with the app's own dates, status and progress, e.g. { key, start, due, status, … }
   root.innerHTML = `<a href="${context.baseUrl}/browse/${issues[0].key}">${issues[0].key}</a>`;
 });
 ```
 
+- For rolled-up dates, status or % complete, use `data.rolledUp` instead of calculating them: it matches the built-in
+  reports. Fields: [custom-reports-worker.md](./custom-reports-worker.md#rolled-up-issues).
 - `onIssues` runs again whenever the issues or the report's settings change: redraw from what it gives you.
 - Plain HTML and CSS, events through `addEventListener`. You can also bundle React 19 or Preact.
 - Links to work items on the viewer's Jira site (`${context.baseUrl}/browse/KEY`) open in a new tab. Every other link

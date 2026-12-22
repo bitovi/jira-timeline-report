@@ -22,8 +22,9 @@ npm run check     # static check; hooks in the template run it after edits and b
 npm run publish   # creates/updates the saved report in the Reports space and attaches report.html
 ```
 
-- `report.config.json`: `name`, `jql`, `loadChildren`, `fields` (extra display names), `space` (`STARAPTEST` /
-  `Story` on bitovi-training), and `reportId` (written by the first publish).
+- `report.config.json`: `name`, `jql`, `loadChildren`, `fields` (extra display names), and `reportId` with its
+  `reportSite` (written by the first publish). `publish` looks up the Reports space from the web app's settings; set
+  `space` (`{ project, issueType }`) only on a site that just uses the Jira app, whose settings a token can't read.
 - Scoped tokens work (gateway); `read:jira-work`, plus `write:jira-work` to publish. Without `read:jira-user` the
   saved report gets no `ownerId`, so the app falls back to the work item's creator.
 - Design and limits: `spec/045-vibe-coded-reports/author-harness.md`; usage: `packages/report-sdk/README.md`.
@@ -62,8 +63,10 @@ npm run publish   # creates/updates the saved report in the Reports space and at
 
 ```js
 const { root, onIssues } = reportSdk.connectReport(); // injected by the app; never bundle an SDK
-onIssues((issues, context) => {
-  /* fields by display name: issue.fields.Summary, .Status.name, ['Issue Type'].name, .Parent?.key */
+onIssues((issues, context, data) => {
+  /* fields by display name: issue.fields.Summary, .Status.name, ['Issue Type'].name, .Parent?.key.
+     data.rolledUp: the app's own dates, status and progress by key; use it instead of writing a rollup.
+     context.theme and context.teamData: status colors and team settings */
 });
 ```
 
