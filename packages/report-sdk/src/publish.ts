@@ -61,14 +61,16 @@ export async function publish(project: Project, log: (line: string) => void = co
         updatedAt: now,
       };
   await backend.upsert(report, { [report.id]: report });
-  const issueKey = await backend.workItemKey?.(report.id);
-  if (!issueKey) throw new Error(`Saved the report, but couldn't find its work item in ${space.project}.`);
-
-  const attachment = await uploadReportHtml(connection, issueKey, built.html);
+  // Saved as soon as the work item exists, so a retry after a failed upload reuses it.
   const reportSite = siteHost(connection.siteUrl);
   if (config.reportId !== report.id || config.reportSite !== reportSite) {
     saveConfig(project, { reportId: report.id, reportSite });
   }
+
+  const issueKey = await backend.workItemKey?.(report.id);
+  if (!issueKey) throw new Error(`Saved the report, but couldn't find its work item in ${space.project}.`);
+
+  const attachment = await uploadReportHtml(connection, issueKey, built.html);
 
   return { reportId: report.id, issueKey, attachmentId: attachment.id, created: !existing, file };
 }

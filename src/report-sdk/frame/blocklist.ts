@@ -49,7 +49,8 @@ export const BLOCKED_ATTRIBUTES = [
 const ALLOWED_PROPERTIES: Record<string, readonly string[]> = {
   input: ['value', 'checked'],
   textarea: ['value'],
-  select: ['value'],
+  // `noSelection` isn't a DOM property: `true` leaves the `<select>` with no option selected.
+  select: ['value', 'noSelection'],
   option: ['selected'],
 };
 

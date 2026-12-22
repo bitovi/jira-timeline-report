@@ -10,7 +10,11 @@
  *
  * Not a security control: the frame decides which properties it applies (`frame/blocklist.ts`).
  */
-type Mirror = (element: Element, name: 'value' | 'checked' | 'selected', value: string | boolean) => void;
+type Mirror = (
+  element: Element,
+  name: 'value' | 'checked' | 'selected' | 'noSelection',
+  value: string | boolean,
+) => void;
 
 export interface FormControlHooks {
   /** Sends a report's write to the frame. */
@@ -23,6 +27,11 @@ interface ControlState {
   value?: string;
   checked?: boolean;
   selected?: boolean;
+  /**
+   * On a `<select>` the report cleared: its options at that moment. Holds only while they are the same, because the
+   * browser goes back to the first option when options are added or removed.
+   */
+  clearedOptions?: Element[];
 }
 
 const STATE = new WeakMap<Element, ControlState>();
@@ -53,7 +62,25 @@ function selectedIndex(select: Element): number {
   const options = optionsOf(select);
   const index = options.findIndex(isSelected);
   if (index >= 0 || select.hasAttribute('multiple')) return index;
+  const cleared = state(select).clearedOptions;
+  if (cleared?.length === options.length && cleared.every((option, i) => option === options[i])) return -1;
   return options.length ? 0 : -1;
+}
+
+/** Leaves a `<select>` with nothing selected, as the browser does for an unknown `value` or `selectedIndex = -1`. */
+function clearSelection(select: Element) {
+  const options = optionsOf(select);
+  if (!options.length) return;
+  for (const option of options) {
+    state(option).selected = false;
+    // So that selecting it again is sent.
+    hooks.remember(option, 'selected', false);
+  }
+  state(select).clearedOptions = options;
+  // Not `selected = false` on the option: the browser would select the first one. Always sent, even if it was the last
+  // thing sent, because the frame's select may have moved on since.
+  hooks.remember(select, 'noSelection', false);
+  hooks.mirror(select, 'noSelection', true);
 }
 
 /** Selects one option of a single-choice `<select>`, as the browser does: the others are deselected. */
@@ -66,6 +93,11 @@ function selectOption(option: Element, selected: boolean, notify: boolean) {
       // The browser deselects the others itself, in the frame as here.
       hooks.remember(other, 'selected', false);
     }
+  }
+  if (selected && select && state(select).clearedOptions) {
+    state(select).clearedOptions = undefined;
+    // Changes nothing in the frame, but a `<select>` drawn again later must not be cleared again.
+    hooks.mirror(select, 'noSelection', false);
   }
   state(option).selected = selected;
   (notify ? hooks.mirror : hooks.remember)(option, 'selected', selected);
@@ -88,7 +120,7 @@ function writeValue(element: Element, value: unknown, notify: boolean) {
   if (is(element, 'select')) {
     const option = optionsOf(element).find((candidate) => optionValue(candidate) === text);
     if (option) selectOption(option, true, notify);
-    else for (const candidate of optionsOf(element)) state(candidate).selected = false;
+    else clearSelection(element);
     return;
   }
   if (is(element, 'input', 'textarea')) {
@@ -196,8 +228,10 @@ export function installFormControls(ElementClass: { prototype: object }, formCon
       return is(this, 'select') ? selectedIndex(this) : undefined;
     },
     set(this: Element, index: unknown) {
-      const option = is(this, 'select') ? optionsOf(this)[Number(index)] : undefined;
+      if (!is(this, 'select')) return;
+      const option = optionsOf(this)[Math.trunc(Number(index)) || 0];
       if (option) selectOption(option, true, true);
+      else clearSelection(this);
     },
   });
   // React calls these for `autoFocus` and after some updates; the frame owns real focus.

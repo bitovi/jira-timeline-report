@@ -190,7 +190,8 @@ Also dropped: any custom element (a name with `-`), and anything that isn't an e
 
 Also dropped: any attribute whose value is a `javascript:` URL (after the spaces, tabs and control characters
 browsers ignore), and any name that isn't an attribute name. Only the form-control properties `value` (`input`,
-`textarea`, `select`), `checked` (`input`) and `selected` (`option`) may be set as properties.
+`textarea`, `select`), `checked` (`input`), `selected` (`option`) and the SDK's own `noSelection` (`select`: no option
+selected, as after `select.value = 'unknown'` or `selectedIndex = -1`) may be set as properties.
 
 Every element is created in the HTML namespace (Remote DOM sends only a tag name), so an `<svg>` is an inert HTML
 element: it doesn't render as SVG, and SVG's own ways to load or run code don't exist. 🔜 [SVG](#svg) needs namespace
@@ -222,7 +223,7 @@ Forwarded types: `click` `dblclick` `input` `change` `submit` `keydown` `keyup` 
 Events arrive after the real one is over, so `preventDefault()` does nothing. The frame itself blocks the defaults
 that matter: a **form never submits** (also `form-action 'none'`) and nothing can be dragged out. React's `onPointerEnter`/`onMouseEnter` work: React builds them from the forwarded over/out events and their
 `relatedTarget`. Controlled inputs work: every forwarded event is numbered, every
-`value`/`checked`/`selected` the worker sends back carries the number of the last event it had seen, and the frame
+`value`/`checked`/`selected`/`noSelection` the worker sends back carries the number of the last event it had seen, and the frame
 ignores one older than the user's latest input on that control, so fast typing never loses a keystroke.
 
 ### Styles
@@ -336,9 +337,9 @@ Forge's CDN (HTTP 422). Re-run on 19 Dec, after the SDK stopped giving report co
 3. **A committed, already-built report** run by the sandbox tests on every change, to catch a bridge break. The plain
    example and the React 19 report are built from source on each run.
 4. **DevTools fetches source maps outside the CSP.** With DevTools open, a `sourceMappingURL` comment could make the
-   browser request a URL that carries data. Text inside a drawn `<style>` loses those comments and report code can't
-   start workers, so data can't reach one. The report's own code can still name a source map, but it is fixed before
-   any issues arrive. Accepted.
+   browser request a URL that carries data. A drawn `<style>` loses those comments, even split over several text
+   nodes, and report code can't start workers, so data can't reach one. The report's own code can still name a source
+   map, but it is fixed before any issues arrive. Accepted.
 5. **Forge is checked by hand only.** CI can't log in to Jira, so the Forge checks above aren't automated; the unit test
    only proves the frame is in the Forge build where the app looks for it. Repeat them with the hostile example after a
    change to the frame, its CSP or the manifest. Safari and Firefox inside Jira are not checked yet.

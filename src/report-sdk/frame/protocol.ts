@@ -66,8 +66,8 @@ export interface ForwardedEvent {
 }
 
 /**
- * A form control's `value`, `checked` or `selected`, as the worker sends it: with the `seq` of the last forwarded
- * event it had processed. The frame ignores a value older than the user's latest input on that control, so a stale
+ * A form control's `value`, `checked`, `selected` or `noSelection`, as the worker sends it: with the `seq` of the last
+ * forwarded event it had processed. The frame ignores a value older than the user's latest input on that control, so a stale
  * value can't undo keystrokes typed meanwhile.
  */
 export interface ControlState {

@@ -47,11 +47,12 @@ export const MAX_WARNINGS = 50;
 
 // DevTools fetches source maps outside the page's CSP, so a `sourceMappingURL` the report writes into a <style> could
 // send data out whenever a viewer has DevTools open. Text inside <style> loses those comments.
+//
+// The browser parses all of a <style>'s text as one string, so a comment split over several text nodes has to be caught
+// too, and before the browser sees it. So the worker's text nodes are drawn as comment nodes, which aren't CSS (and keep
+// the child indexes), and their joined, cleaned text goes into one text node of ours, always the last child.
 const SOURCE_MAP_COMMENT = /[#@]\s*source(Mapping)?URL\s*=/gi;
-const styleText = (data: unknown, parent: Node | null | undefined) =>
-  parent && (parent as Element).localName === 'style'
-    ? String(data).replace(SOURCE_MAP_COMMENT, '# removed=')
-    : String(data);
+const isStyle = (node: Node | null | undefined) => (node as Element | null | undefined)?.localName === 'style';
 
 export function createFrameRenderer(
   root: Element,
@@ -62,6 +63,9 @@ export function createFrameRenderer(
   const ids = new WeakMap<Node, string>();
   // Ids inside a dropped subtree: later records for them are ignored without another warning.
   const dropped = new Set<string>();
+  // For each <style>: our text node with its CSS. `styleParts` are the comment nodes standing in for the worker's text.
+  const styleSheets = new WeakMap<Node, Text>();
+  const styleParts = new WeakSet<Node>();
   const warned = new Set<string>();
 
   const report = (message: string) => {
@@ -88,6 +92,18 @@ export function createFrameRenderer(
     if (node.type === NODE_TYPE_ELEMENT) node.children?.forEach(markDropped);
   };
 
+  /** Rewrites a <style>'s CSS from the worker's text; call after any change to its children. No-op for other nodes. */
+  function updateStyleSheet(parent: Node | null) {
+    const sheet = parent && styleSheets.get(parent);
+    if (!sheet) return;
+    const css = Array.from(parent.childNodes)
+      .filter((child) => styleParts.has(child))
+      .map((child) => (child as Comment).data)
+      .join('')
+      .replace(SOURCE_MAP_COMMENT, '# removed=');
+    if (sheet.data !== css) sheet.data = css;
+  }
+
   function setAttribute(element: Element, name: string, value: unknown) {
     if (value == null) {
       if (element.hasAttribute(name)) element.removeAttribute(name);
@@ -106,6 +122,10 @@ export function createFrameRenderer(
       const { value: current, seq } = state as { value: unknown; seq: unknown };
       if (!isCurrent(element, Number(seq))) return;
       state = current;
+    }
+    if (name === 'noSelection') {
+      if (state) (element as HTMLSelectElement).selectedIndex = -1;
+      return;
     }
     const control = element as unknown as Record<string, unknown>;
     const next = name === 'value' ? String(state ?? '') : Boolean(state);
@@ -127,7 +147,9 @@ export function createFrameRenderer(
 
   function build(node: RemoteNodeSerialization, parent?: Node): Node {
     if (node.type === NODE_TYPE_TEXT) {
-      const text = document.createTextNode(styleText(node.data, parent));
+      const inStyle = isStyle(parent);
+      const text = inStyle ? document.createComment(String(node.data)) : document.createTextNode(String(node.data));
+      if (inStyle) styleParts.add(text);
       register(node.id, text);
       return text;
     }
@@ -146,11 +168,18 @@ export function createFrameRenderer(
 
     const element = document.createElement(node.element.toLowerCase());
     for (const [name, value] of Object.entries(node.attributes ?? {})) setAttribute(element, name, value);
-    for (const [name, value] of Object.entries(node.properties ?? {})) setProperty(element, name, value);
     if (node.eventListeners && Object.keys(node.eventListeners).length) {
       report('ignored event listener properties: events on plain elements are forwarded instead');
     }
     for (const child of node.children) element.append(build(child, element));
+    // After the children: a `<select>` has no selection to set until it has its options.
+    for (const [name, value] of Object.entries(node.properties ?? {})) setProperty(element, name, value);
+    if (isStyle(element)) {
+      const sheet = document.createTextNode('');
+      styleSheets.set(element, sheet);
+      element.append(sheet);
+      updateStyleSheet(element);
+    }
     register(node.id, element);
     return element;
   }
@@ -161,15 +190,18 @@ export function createFrameRenderer(
       const parent = parentFor(parentId);
       if (!parent) throw new Error(`unknown parent ${parentId}`);
       validate(child, new Set());
-      parent.insertBefore(build(child, parent), parent.childNodes[Number(index)] ?? null);
+      parent.insertBefore(build(child, parent), parent.childNodes[Number(index)] ?? styleSheets.get(parent) ?? null);
+      updateStyleSheet(parent);
     },
     [MUTATION_TYPE_REMOVE_CHILD](parentId: string, index: number) {
       if (dropped.has(parentId)) return;
       const parent = parentFor(parentId);
       const child = parent?.childNodes[Number(index)];
-      if (!child) throw new Error(`nothing to remove at ${parentId}[${index}]`);
+      if (!parent || !child || child === styleSheets.get(parent))
+        throw new Error(`nothing to remove at ${parentId}[${index}]`);
       forget(child);
       child.remove();
+      updateStyleSheet(parent);
     },
     [MUTATION_TYPE_UPDATE_TEXT](id: string, data: string) {
       if (dropped.has(id)) return;
@@ -177,7 +209,8 @@ export function createFrameRenderer(
       if (!node || (node.nodeType !== Node.TEXT_NODE && node.nodeType !== Node.COMMENT_NODE)) {
         throw new Error(`no text node ${id}`);
       }
-      (node as CharacterData).data = styleText(data, node.parentNode);
+      (node as CharacterData).data = String(data);
+      updateStyleSheet(node.parentNode);
     },
     [MUTATION_TYPE_UPDATE_PROPERTY](id: string, name: string, value: unknown, type?: number) {
       if (dropped.has(id)) return;

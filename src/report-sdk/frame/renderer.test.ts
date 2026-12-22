@@ -99,6 +99,100 @@ describe('createFrameRenderer', () => {
     expect(root.querySelector('p')!.textContent).toBe('# sourceMappingURL= is fine in a paragraph');
   });
 
+  describe('a source-map comment split over text nodes of a <style>', () => {
+    const START = 'p{} /*# sourceMap';
+    const END = 'pingURL=https://evil.example/m?d=1 */';
+    const CLEANED = 'p{} /*# removed=https://evil.example/m?d=1 */';
+    const css = (root: Element) => root.querySelector('style')!.textContent;
+
+    it('is removed when drawn at once', () => {
+      const { root, insert } = setup();
+      insert(ROOT_ID, el('1', 'style', {}, [text('2', START), text('3', END)]), 0);
+      expect(css(root)).toBe(CLEANED);
+    });
+
+    it.each([
+      ['after', START, END, 1],
+      ['before', END, START, 0],
+    ])('is removed when the other half is inserted %s', (_, first, second, index) => {
+      const { root, insert } = setup();
+      insert(ROOT_ID, el('1', 'style', {}, [text('2', first)]), 0);
+      insert('1', text('3', second), index);
+      expect(css(root)).toBe(CLEANED);
+    });
+
+    it('is removed when a text update completes it', () => {
+      const { root, renderer, insert } = setup();
+      insert(ROOT_ID, el('1', 'style', {}, [text('2', START), text('3', 'x')]), 0);
+      renderer.connection.mutate([[MUTATION_TYPE_UPDATE_TEXT, '3', END]]);
+      expect(css(root)).toBe(CLEANED);
+    });
+
+    it('is removed when removing the node between the halves completes it', () => {
+      const { root, renderer, insert } = setup();
+      insert(ROOT_ID, el('1', 'style', {}, [text('2', START), text('3', 'x'), text('4', END)]), 0);
+      renderer.connection.mutate([[MUTATION_TYPE_REMOVE_CHILD, '1', 1]]);
+      expect(css(root)).toBe(CLEANED);
+    });
+
+    it('never reaches the <style>, not even before it is cleaned', async () => {
+      const { root, insert } = setup();
+      insert(ROOT_ID, el('1', 'style', {}, [text('2', START)]), 0);
+      const seen: string[] = [];
+      const observer = new MutationObserver((records) =>
+        records.forEach((record) => {
+          if (record.oldValue !== null) seen.push(record.oldValue);
+          record.addedNodes.forEach((node) => node.nodeType === Node.TEXT_NODE && seen.push((node as Text).data));
+        }),
+      );
+      observer.observe(root, { subtree: true, childList: true, characterData: true, characterDataOldValue: true });
+      insert('1', text('3', END), 1);
+      insert('1', text('4', ' b{}'), 2);
+      await Promise.resolve();
+      observer.disconnect();
+      expect(seen).toEqual([START, CLEANED]);
+    });
+  });
+
+  it('keeps the order of a <style>’s text through inserts, updates and removals', () => {
+    const { root, warn, renderer, insert } = setup();
+    const css = () => root.querySelector('style')!.textContent;
+    insert(ROOT_ID, el('1', 'style'), 0);
+    insert('1', text('2', 'a{}'), 0);
+    insert('1', text('3', 'c{}'), 1);
+    insert('1', text('4', 'b{}'), 1);
+    expect(css()).toBe('a{}b{}c{}');
+    renderer.connection.mutate([
+      [MUTATION_TYPE_UPDATE_TEXT, '4', 'B{}'],
+      [MUTATION_TYPE_REMOVE_CHILD, '1', 0],
+    ]);
+    expect(css()).toBe('B{}c{}');
+    expect(warn).not.toHaveBeenCalled();
+    // The renderer's own text node is not the worker's to remove.
+    renderer.connection.mutate([[MUTATION_TYPE_REMOVE_CHILD, '1', 2]]);
+    expect(css()).toBe('B{}c{}');
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/nothing to remove/));
+  });
+
+  it('clears a <select>, when drawn and when updated', () => {
+    const { root, renderer, insert } = setup();
+    const options = ['a', 'b'].map((value) => el(value, 'option', { value }));
+    insert(ROOT_ID, { ...el('1', 'select', {}, options), properties: { noSelection: { value: true, seq: 0 } } }, 0);
+    const control = root.querySelector('select')!;
+    expect(control.selectedIndex).toBe(-1);
+
+    const update = (id: string, name: string, value: boolean) =>
+      renderer.connection.mutate([
+        [MUTATION_TYPE_UPDATE_PROPERTY, id, name, { value, seq: 0 }, UPDATE_PROPERTY_TYPE_PROPERTY],
+      ]);
+    update('1', 'noSelection', false);
+    expect(control.selectedIndex).toBe(-1);
+    update('b', 'selected', true);
+    expect(control.value).toBe('b');
+    update('1', 'noSelection', true);
+    expect(control.selectedIndex).toBe(-1);
+  });
+
   it('caps distinct warnings, so a report can’t flood the app', () => {
     const { warn, renderer } = setup();
 

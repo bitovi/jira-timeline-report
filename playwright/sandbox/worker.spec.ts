@@ -207,6 +207,58 @@ test.describe('worker reports', () => {
     expect((await hits(page, token)).every((hit) => / report-frame\.(html|[0-9a-f]+\.js)$/.test(hit))).toBe(true);
   });
 
+  test('show a select the report cleared as blank, and agree with it after every change', async ({ page }) => {
+    await openHarness(page);
+    const report = workerReport(`
+      const { root } = reportSdk.connectReport();
+      root.innerHTML = '<select aria-label="Pick"></select><output></output>' +
+        ['b', 'gone', 'index', 'add'].map((id) => '<button id="' + id + '">' + id + '</button>').join('');
+      const pick = root.querySelector('select');
+      const add = (value) => {
+        const option = document.createElement('option');
+        option.setAttribute('value', value);
+        option.textContent = value;
+        pick.append(option);
+      };
+      ['a', 'b'].forEach(add);
+      // Cleared before the frame has drawn it.
+      pick.value = 'gone';
+      const show = () => { root.querySelector('output').textContent = pick.selectedIndex + ':' + pick.value; };
+      const on = (id, run) => root.querySelector('#' + id).addEventListener('click', () => { run(); show(); });
+      on('b', () => { pick.value = 'b'; });
+      on('gone', () => { pick.value = 'gone'; });
+      on('index', () => { pick.selectedIndex = -1; });
+      on('add', () => add('c'));
+      pick.addEventListener('change', show);
+      show();
+    `);
+    await mount(page, report, frameUrl(newToken()));
+    const frame = reportFrame(page);
+    const pick = frame.getByLabel('Pick');
+    const both = async (index: number, value: string) => {
+      await expect(frame.locator('output')).toHaveText(`${index}:${value}`, { timeout: 15_000 });
+      await expect(pick).toHaveJSProperty('selectedIndex', index);
+      await expect(pick).toHaveJSProperty('value', value);
+    };
+    const click = (name: string) => frame.getByRole('button', { name, exact: true }).click();
+
+    await both(-1, '');
+    for (const clear of ['gone', 'index']) {
+      await click('b');
+      await both(1, 'b');
+      await click(clear);
+      await both(-1, '');
+    }
+    await pick.selectOption('a');
+    await both(0, 'a');
+    await click('gone');
+    await both(-1, '');
+    await click('add');
+    await both(0, 'a');
+    await click('gone');
+    await both(-1, '');
+  });
+
   test('draw a React 19 report; events reach React’s root listener and controlled inputs round-trip', async ({
     page,
   }) => {

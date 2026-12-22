@@ -41,7 +41,7 @@ function draw() {
       const row = document.createElement('tr');
       const key = document.createElement('td');
       const link = document.createElement('a');
-      link.href = `${context.baseUrl}/browse/${issue.key}`;
+      link.setAttribute('href', `${context.baseUrl}/browse/${issue.key}`);
       link.textContent = issue.key;
       key.append(link);
       const summary = document.createElement('td');

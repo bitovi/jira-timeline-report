@@ -84,6 +84,64 @@ describe('installFormControls', () => {
     expect(mirror).not.toHaveBeenCalled();
   });
 
+  describe.each([
+    ['an unknown value', (element: HTMLSelectElement) => (element.value = 'gone')],
+    ['selectedIndex = -1', (element: HTMLSelectElement) => (element.selectedIndex = -1)],
+  ])('a select cleared with %s', (_, clear) => {
+    const cleared = () => {
+      const element = select('a', 'b');
+      element.value = 'b';
+      mirror.mockClear();
+      remember.mockClear();
+      clear(element);
+      return element;
+    };
+
+    it('has nothing selected, and tells the frame', () => {
+      const element = cleared();
+      expect(element.value).toBe('');
+      expect(element.selectedIndex).toBe(-1);
+      expect(mirror.mock.calls).toEqual([['select', 'noSelection', true]]);
+      expect(remember).toHaveBeenCalledWith('option', 'selected', false);
+    });
+
+    it('can have the same option selected again, then be cleared again', () => {
+      const element = cleared();
+      mirror.mockClear();
+      element.value = 'b';
+      expect(element.value).toBe('b');
+      clear(element);
+      expect(element.selectedIndex).toBe(-1);
+      expect(mirror.mock.calls).toEqual([
+        ['select', 'noSelection', false],
+        ['option', 'selected', true],
+        ['select', 'noSelection', true],
+      ]);
+    });
+
+    it('follows the option the user picks next', () => {
+      const element = cleared();
+      setControlState(element, { selectedIndex: 0 });
+      expect(element.value).toBe('a');
+      expect(element.selectedIndex).toBe(0);
+    });
+
+    it('goes back to the first option when its options change, as in a browser', () => {
+      const element = cleared();
+      element.append(select('c').options[0]);
+      expect(element.value).toBe('a');
+    });
+  });
+
+  it('ignores clearing a select that has no options yet', () => {
+    const element = select();
+    mirror.mockClear();
+    element.value = 'a';
+    expect(mirror).not.toHaveBeenCalled();
+    element.append(select('a').options[0]);
+    expect(element.value).toBe('a');
+  });
+
   it('reads an option value from its text when it has no value attribute', () => {
     const option = document.createElement('option');
     option.textContent = ' Label ';
