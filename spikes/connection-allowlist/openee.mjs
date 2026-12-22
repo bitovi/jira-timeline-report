@@ -16,7 +16,9 @@ const servers = [
     if (q.url.startsWith('/popup')) return r.end(`<script>window.got = []; setTimeout(() => {
       try { const ch = new MessageChannel(); ch.port1.onmessage = (e) => got.push(e.data); ch.port1.start(); opener.frames[0].frames[0].postMessage('hi', '*', [ch.port2]); } catch (e) { got.push('error: ' + e.message); }
     }, 3000);</script>`);
-    const app = new URL(q.url, 'http://x').searchParams.get('app');
+    const requestedApp = new URL(q.url, 'http://x').searchParams.get('app');
+    const allowedApps = new Set(['http://localhost:4621/', 'http://localhost:4622/']);
+    const app = allowedApps.has(requestedApp) ? requestedApp : 'http://localhost:4621/';
     r.end(`<script>window.open('/popup'); setTimeout(() => { location = ${JSON.stringify(app)}; }, 300);</script>`);
   }).listen(4623),
 ];
