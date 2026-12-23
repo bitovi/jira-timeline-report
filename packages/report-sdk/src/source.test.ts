@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createProject } from './new';
 import { CONFIG_FILE, loadProject } from './project';
-import { collectSource, readSource, zipSource } from './source';
+import { MAX_UNPACKED_BYTES, collectSource, readSource, zipSource } from './source';
 
 const CONFIG = JSON.stringify({ name: 'R', jql: 'project = A', entry: 'src/main.tsx', reportId: 'id-1' });
 
@@ -75,6 +75,12 @@ describe('collectSource', () => {
       expect(() => collect()).toThrow(`src/${name} may hold secrets`);
       rmSync(join(dir, 'src', name));
     }
+  });
+
+  it('refuses an imported file from outside the project that contains the token', () => {
+    const dir = write({ [CONFIG_FILE]: CONFIG, 'src/main.tsx': '', '.env.local': 'JIRA_API_TOKEN=secret-token' });
+    const shared = join(write({ 'shared.ts': "export const token = 'secret-token';" }, 'elsewhere'), 'shared.ts');
+    expect(() => collectSource(loadProject(dir), [shared])).toThrow('shared.ts contains your Jira API token');
   });
 });
 
@@ -145,5 +151,15 @@ describe('new --from', () => {
     createProject(join(temp, 'fresh'));
     expect(existsSync(join(temp, 'fresh/src/report.ts'))).toBe(true);
     expect(existsSync(join(temp, 'fresh/.gitignore'))).toBe(true);
+  });
+});
+
+describe('readSource', () => {
+  it('counts what an uncompressed entry really unpacks to, not the size it claims', () => {
+    const zip = zipSync({ [CONFIG_FILE]: new Uint8Array(MAX_UNPACKED_BYTES + 1) }, { level: 0 });
+    // The zip ends with a 22-byte record holding the directory's offset (at 16); an entry's claimed size is at 24.
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.length);
+    view.setUint32(view.getUint32(zip.length - 22 + 16, true) + 24, 1, true);
+    expect(() => readSource(zip)).toThrow('unpacks to more than 50 MB');
   });
 });

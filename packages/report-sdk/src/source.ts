@@ -83,7 +83,8 @@ export function collectSource(project: Project, modules: string[]): ReportSource
   }
 
   const token = project.env.JIRA_API_TOKEN;
-  for (const file of files) {
+  // Outside files too: they aren't in the zip, but their code is in `report.html`.
+  for (const file of [...files, ...outside]) {
     if (token && readFileSync(resolve(root, file)).includes(token)) {
       throw new Error(`Not published: ${file} contains your Jira API token. Keep it only in .env.local.`);
     }
@@ -117,7 +118,7 @@ export function readSource(zip: Uint8Array): { files: Record<string, Uint8Array>
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(zip, {
-      filter: ({ name, originalSize }) => {
+      filter: ({ name, originalSize, size, compression }) => {
         if (name.endsWith('/')) return false;
         const parts = name.split('/');
         const unsafe =
@@ -128,7 +129,8 @@ export function readSource(zip: Uint8Array): { files: Record<string, Uint8Array>
           dropped.push(name);
           return false;
         }
-        bytes += originalSize;
+        // fflate unpacks `size` bytes of an uncompressed entry, whatever `originalSize` claims.
+        bytes += compression === 0 ? size : originalSize;
         if (bytes > MAX_UNPACKED_BYTES) throw new Error('it unpacks to more than 50 MB');
         return true;
       },
