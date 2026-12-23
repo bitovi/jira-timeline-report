@@ -58,6 +58,24 @@ describe('collectSource', () => {
       outside: [outside],
     });
   });
+
+  it('refuses files that may hold secrets, whether imported or in src/', () => {
+    const dir = write({ [CONFIG_FILE]: CONFIG, 'src/main.tsx': '', '.env.local': 'X=1' });
+    const shared = write({ '.env': 'X=1' }, '.hidden/shared');
+    const collect = (...modules: string[]) => collectSource(loadProject(dir), modules);
+
+    expect(() => collect(`${join(dir, '.env.local')}?raw`)).toThrow('.env.local may hold secrets');
+    expect(() => collect(`${join(shared, '.env')}?raw`)).toThrow('.env may hold secrets');
+    // A hidden folder above the project's own files, such as a worktree's, is fine.
+    write({ 'util.ts': '', 'keys.ts': '' }, '.hidden/shared');
+    expect(collect(join(shared, 'util.ts'), join(shared, 'keys.ts')).outside).toHaveLength(2);
+
+    for (const name of ['prod.env', 'server.pem', 'id.KEY']) {
+      write({ [`src/${name}`]: 'x' });
+      expect(() => collect()).toThrow(`src/${name} may hold secrets`);
+      rmSync(join(dir, 'src', name));
+    }
+  });
 });
 
 describe('new --from', () => {

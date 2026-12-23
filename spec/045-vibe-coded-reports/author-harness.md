@@ -58,7 +58,8 @@ Jira app. It refuses to publish a `reportId` to a site other than its `reportSit
 as `report.zip`, until reports have a repository of their own.
 
 - **Going in:** a fixed list of files, not the whole folder, because everyone who can see the work item can download it.
-  `package.json` loses the author's local paths. `publish` stops if a file contains the token.
+  `package.json` loses the author's local paths. `publish` stops if a file contains the token, or if a
+  hidden, `*.env`, `*.pem` or `*.key` file is imported or in the list.
 - **Coming out:** anyone who can attach files can plant a zip, and Claude Code hooks and npm install scripts run by
   themselves. `new --from` drops those, `CLAUDE.md` and hidden files, and refuses paths outside the folder.
 - **Together:** both files go up in one request, after `reportId` is saved, so the newest pair match and a download

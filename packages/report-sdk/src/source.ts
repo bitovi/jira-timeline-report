@@ -8,7 +8,7 @@
  * being asked to (Claude Code hooks, npm install scripts) or steer an agent (CLAUDE.md, skills), and use the template's.
  */
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 
@@ -20,6 +20,8 @@ const TEMPLATE_PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '../te
 const ROOT_FILES = [CONFIG_FILE, 'package.json', 'package-lock.json', 'tsconfig.json', 'README.md'];
 /** Never in the zip and not worth telling the author about: `new --from` recreates them, or they're private. */
 const EXPECTED_LEFT_OUT = /^(node_modules|dist|CLAUDE\.md|\..*)$/;
+/** Hidden files (`.env.local`, `.npmrc`) and the usual names for secrets and keys. */
+const isPrivate = (path: string) => path.split('/').some((part) => /^\.|\.(env|pem|key)$/i.test(part));
 /** Far above any real report's source; stops a zip that unpacks to gigabytes. */
 export const MAX_UNPACKED_BYTES = 50 * 1024 * 1024;
 
@@ -47,12 +49,14 @@ function walk(root: string, dir: string): string[] {
 
 /**
  * The files `report.zip` gets: the config files, `src/`, the entry's folder, and anything else in the project the
- * bundle used (`modules`). Throws if one of them contains the API token.
+ * bundle used (`modules`). Throws if one of them looks private or contains the API token. An imported file is in
+ * `report.html` too, so leaving it out of the zip wouldn't be enough.
  */
 export function collectSource(project: Project, modules: string[]): ReportSource {
   const root = realpathSync(project.dir);
   const files = new Set(ROOT_FILES.filter((name) => existsSync(resolve(root, name))));
   const outside: string[] = [];
+  const refused = new Set<string>();
 
   const entryDir = toPosix(relative(project.dir, dirname(project.entry)));
   for (const dir of new Set(['src', entryDir])) {
@@ -62,8 +66,20 @@ export function collectSource(project: Project, modules: string[]): ReportSource
     const path = id.replace(/\?.*$/, '');
     if (!isAbsolute(path) || path.includes('/node_modules/') || !existsSync(path)) continue;
     const file = relative(root, realpathSync(path));
-    if (isInside(file)) files.add(toPosix(file));
-    else outside.push(path);
+    if (isInside(file)) {
+      files.add(toPosix(file));
+    } else {
+      outside.push(path);
+      // Only its own name: the folders above it are the author's business.
+      if (isPrivate(basename(path))) refused.add(path);
+    }
+  }
+  for (const file of files) if (isPrivate(file)) refused.add(file);
+  if (refused.size) {
+    throw new Error(
+      `Not published: ${[...refused].join(', ')} may hold secrets, and everyone who can see the report's work item ` +
+        "could read it. Remove the import, or move the file out of the report's source.",
+    );
   }
 
   const token = project.env.JIRA_API_TOKEN;

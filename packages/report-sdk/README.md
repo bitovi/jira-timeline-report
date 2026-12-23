@@ -36,7 +36,8 @@ hooks that run the check.
 
 **What's in the zip:** `report.config.json`, `package.json`, `package-lock.json`, `tsconfig.json`, `README.md`, `src/`,
 and any other file in the folder that the report imports. Everyone who can see the work item can download it. `publish`
-lists the files, names what it left out, and stops if one contains the API token. Hidden files (`.env.local`,
+lists the files, names what it left out, and stops if one contains the API token, or if the
+report imports a hidden file or uses a `*.env`, `*.pem` or `*.key` file. Hidden files (`.env.local`,
 `.claude/`) and `CLAUDE.md` never go in.
 
 **A downloaded zip is someone else's code.** `new --from` ignores any Claude Code settings, `CLAUDE.md`, hidden files and
