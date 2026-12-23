@@ -36,10 +36,24 @@ npm run dev                         # http://127.0.0.1:5180
 3. **Check:** `npm run check`. It catches network calls, `eval` and the like, with the file and line. It's an early
    warning only; the sandbox is what keeps reports safe.
 4. **Publish:** `npm run publish`. It creates the saved report in your site's Reports space the first
-   time, and updates it after that. Each publish attaches a new `report.html`; the newest one runs.
+   time, and updates it after that. Each publish attaches a new `report.html`; the newest one runs. Its source goes with
+   it as `report.zip`, so anyone who can see the work item can read and reuse your code.
 
 The template comes with a `CLAUDE.md`, a `building-custom-reports` skill and hooks, so a coding agent such as Claude
 Code follows the same flow and runs the check after every edit. More: [packages/report-sdk](../packages/report-sdk/README.md).
+
+## Changing a published report
+
+`report.html` is minified, so don't edit it. Download the newest `report.zip` from the report's work item, then, in a
+checkout of this repository:
+
+```bash
+node_modules/.bin/tsx packages/report-sdk/bin/report-sdk.ts new ~/reports/their-report --from ~/Downloads/report.zip
+```
+
+Open that folder with your coding agent and carry on as above. `npm run publish` updates the same report. For a separate
+one, remove `reportId` and `reportSite` from `report.config.json` and change its `name` first. It's someone else's code,
+so read it before you run it. More: [Change a published report](../packages/report-sdk/README.md#change-a-published-report).
 
 ## What your code gets
 

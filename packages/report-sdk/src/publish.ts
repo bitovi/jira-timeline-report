@@ -1,7 +1,7 @@
 /**
  * `publish`: build, refuse on check errors, then create or update the saved report in the Reports space and attach
- * the new `report.html` (author-harness.md). The saved report's work item is written by the app's own backend
- * (`createSpaceReportsBackend`), so the app reads it exactly like one it saved itself.
+ * the new `report.html` and its source, `report.zip` (author-harness.md). The saved report's work item is written by
+ * the app's own backend (`createSpaceReportsBackend`), so the app reads it exactly like one it saved itself.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -9,15 +9,17 @@ import { createSpaceReportsBackend } from '../../../src/jira/reports/backend/spa
 import type { Report } from '../../../src/jira/reports/fetcher';
 import { buildReport, writeReport } from './build';
 import { formatResult } from './check';
-import { connectJira, uploadReportHtml } from './jira';
+import { connectJira, uploadReport } from './jira';
 import { saveConfig, type Project } from './project';
 import { assertSameSite, lookUpReportsSpace, resolveReportsSpace, siteHost } from './reports-space';
 import { queryParamsFor } from './saved-report';
+import { SOURCE_FILENAME, collectSource, zipSource } from './source';
 
 export interface Published {
   reportId: string;
   issueKey: string;
-  attachmentId: string;
+  /** Jira's ids of the new attachments. */
+  attachments: { html?: string; source?: string };
   created: boolean;
   file: string;
 }
@@ -29,7 +31,18 @@ export async function publish(project: Project, log: (line: string) => void = co
   const built = await buildReport(project);
   log(formatResult(built.check));
   if (!built.check.ok) throw new Error('Not published: fix the errors above first.');
+  const source = collectSource(project, built.modules);
   const file = writeReport(project, built.html);
+  log(`report-sdk: ${SOURCE_FILENAME} will hold ${source.files.join(', ')}.`);
+  if (source.leftOut.length) {
+    log(`report-sdk: not in ${SOURCE_FILENAME}: ${source.leftOut.join(', ')}. Move what the report needs into src/.`);
+  }
+  if (source.outside.length) {
+    log(
+      `report-sdk: warning: the report uses files outside its folder, so ${SOURCE_FILENAME} won't build without them: ` +
+        `${source.outside.join(', ')}.`,
+    );
+  }
 
   const connection = await connectJira(project.env);
   const space = await resolveReportsSpace(config.space, () => lookUpReportsSpace(connection.jira), log);
@@ -70,7 +83,8 @@ export async function publish(project: Project, log: (line: string) => void = co
   const issueKey = await backend.workItemKey?.(report.id);
   if (!issueKey) throw new Error(`Saved the report, but couldn't find its work item in ${space.project}.`);
 
-  const attachment = await uploadReportHtml(connection, issueKey, built.html);
+  // Zipped only now: report.config.json has the reportId, so whoever downloads it updates this same report.
+  const attachments = await uploadReport(connection, issueKey, built.html, zipSource(project, source));
 
-  return { reportId: report.id, issueKey, attachmentId: attachment.id, created: !existing, file };
+  return { reportId: report.id, issueKey, attachments, created: !existing, file };
 }

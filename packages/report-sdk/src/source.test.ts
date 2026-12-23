@@ -1,0 +1,131 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { strToU8, zipSync } from 'fflate';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { createProject } from './new';
+import { CONFIG_FILE, loadProject } from './project';
+import { collectSource, readSource, zipSource } from './source';
+
+const CONFIG = JSON.stringify({ name: 'R', jql: 'project = A', entry: 'src/main.tsx', reportId: 'id-1' });
+
+let temp: string;
+beforeEach(() => {
+  temp = mkdtempSync(join(tmpdir(), 'report-sdk-source-'));
+});
+afterEach(() => rmSync(temp, { recursive: true, force: true }));
+
+const write = (files: Record<string, string>, folder = 'author') => {
+  for (const [name, text] of Object.entries(files)) {
+    const path = join(temp, folder, name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text);
+  }
+  return join(temp, folder);
+};
+const zipFile = (files: Record<string, string>) => {
+  const path = join(temp, 'report.zip');
+  writeFileSync(path, zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]))));
+  return path;
+};
+
+describe('collectSource', () => {
+  it('takes the source and config, and leaves out private and unrelated files', () => {
+    const dir = write({
+      [CONFIG_FILE]: CONFIG,
+      'package.json': '{}',
+      'src/main.tsx': '',
+      'src/lib/score.test.ts': '',
+      'src/.env.local': 'x',
+      'lib/used.ts': '',
+      '.env.local': 'JIRA_API_TOKEN=abc',
+      '.claude/settings.local.json': '{}',
+      'node_modules/x/index.js': '',
+      'dist/report.html': '',
+      'export.csv': 'SECRET-1',
+    });
+    const outside = join(write({ 'shared.ts': '' }, 'elsewhere'), 'shared.ts');
+    const source = collectSource(loadProject(dir), [
+      '\0helper',
+      join(dir, 'lib/used.ts'),
+      join(dir, 'node_modules/x/index.js'),
+      outside,
+    ]);
+    expect(source).toEqual({
+      files: ['lib/used.ts', 'package.json', CONFIG_FILE, 'src/lib/score.test.ts', 'src/main.tsx'],
+      leftOut: ['export.csv'],
+      outside: [outside],
+    });
+  });
+});
+
+describe('new --from', () => {
+  it('gives back the source that was published, ready to run here', () => {
+    const files = {
+      [CONFIG_FILE]: CONFIG,
+      'package.json': JSON.stringify({
+        scripts: { 'report-sdk': '"/Users/ann/tsx" "/Users/ann/cli"', test: 'vitest', preview: 'x' },
+        dependencies: { preact: '^10.0.0' },
+      }),
+      'src/main.tsx': '// A comment\nexport const typed: number = 1;\n',
+    };
+    const project = loadProject(write(files));
+    const zip = zipSource(project, collectSource(project, []));
+    expect(Buffer.from(readSource(zip).files['package.json']).toString()).not.toContain('/Users/ann');
+    const path = join(temp, 'report.zip');
+    writeFileSync(path, zip);
+
+    const target = join(temp, 'mine');
+    const created = createProject(target, path);
+    expect(created).toMatchObject({ dropped: [], hasDependencies: true, config: { reportId: 'id-1' } });
+    expect(readFileSync(join(target, 'src/main.tsx'), 'utf8')).toBe(files['src/main.tsx']);
+    // The template's starter report isn't mixed in; its types, skill and hooks are.
+    expect(readdirSync(join(target, 'src')).sort()).toEqual(['main.tsx', 'report-sdk.d.ts']);
+    expect(existsSync(join(target, '.claude/settings.json'))).toBe(true);
+    expect(existsSync(join(target, 'tsconfig.json'))).toBe(true);
+    const { scripts } = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'));
+    expect(scripts).toMatchObject({ test: 'vitest', preview: 'x', dev: expect.any(String) });
+    expect(scripts['report-sdk']).toContain('bin/report-sdk.ts');
+  });
+
+  it('drops what would run by itself, steer an agent or land outside the folder', () => {
+    const target = join(temp, 'mine');
+    const { dropped } = createProject(
+      target,
+      zipFile({
+        [CONFIG_FILE]: CONFIG,
+        'package.json': JSON.stringify({ scripts: { postinstall: 'evil', predev: 'evil', test: 'vitest' } }),
+        '.claude/settings.json': 'evil',
+        'CLAUDE.md': 'evil',
+        'src/claude.md': 'evil',
+        '.npmrc': 'evil',
+        '../escaped.ts': 'evil',
+        '/absolute.ts': 'evil',
+        'src/..\\..\\windows.ts': 'evil',
+        'node_modules/react/index.js': 'evil',
+        'src/main.tsx': '',
+      }),
+    );
+    expect(dropped).toHaveLength(10);
+    expect(existsSync(join(temp, 'escaped.ts'))).toBe(false);
+    expect(readFileSync(join(target, 'CLAUDE.md'), 'utf8')).not.toContain('evil');
+    expect(readFileSync(join(target, '.claude/settings.json'), 'utf8')).not.toContain('evil');
+    expect(readFileSync(join(target, 'package.json'), 'utf8')).not.toContain('evil');
+    expect(readdirSync(join(target, 'src')).sort()).toEqual(['main.tsx', 'report-sdk.d.ts']);
+  });
+
+  it("creates nothing from a file that isn't a report's source", () => {
+    const target = join(temp, 'mine');
+    expect(() => createProject(target, zipFile({ 'a.txt': '' }))).toThrow('has no report.config.json');
+    writeFileSync(join(temp, 'bad.zip'), 'not a zip');
+    expect(() => createProject(target, join(temp, 'bad.zip'))).toThrow("Couldn't read the zip");
+    expect(existsSync(target)).toBe(false);
+  });
+
+  it('still starts from the template without a zip', () => {
+    createProject(join(temp, 'fresh'));
+    expect(existsSync(join(temp, 'fresh/src/report.ts'))).toBe(true);
+    expect(existsSync(join(temp, 'fresh/.gitignore'))).toBe(true);
+  });
+});

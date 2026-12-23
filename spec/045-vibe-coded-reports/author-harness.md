@@ -28,13 +28,14 @@ Same code as production, by construction:
 
 ## Commands
 
-| Command                    | Does                                                                                                                                                                                                                                                      |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `report-sdk new <dir>`     | Copies the template.                                                                                                                                                                                                                                      |
-| `report-sdk dev [dir]`     | Opens a Vite page that frames the report like the app does. On every save it rebuilds the report, runs `check` and reloads. Live data with a token, otherwise the bundled `bitovi-training` sample. Shows check findings, frame errors and drop warnings. |
-| `report-sdk check [dir]`   | The static check (decision D3) on the built code; exit 1 on errors. `--json` gives machine output for hooks.                                                                                                                                              |
-| `report-sdk build [dir]`   | Bundles the entry into `dist/report.html`, runs `check`, and refuses on errors.                                                                                                                                                                           |
-| `report-sdk publish [dir]` | `build`, then creates or updates the saved report in the Reports space and uploads `report.html` as a new attachment (newest wins). It writes the report id back to `report.config.json` and prints the links.                                            |
+| Command                                    | Does                                                                                                                                                                                                                                                      |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `report-sdk new <dir>`                     | Copies the template.                                                                                                                                                                                                                                      |
+| `report-sdk new <dir> --from <report.zip>` | Unpacks a published report's source to change it (added 22 Dec 2026).                                                                                                                                                                                     |
+| `report-sdk dev [dir]`                     | Opens a Vite page that frames the report like the app does. On every save it rebuilds the report, runs `check` and reloads. Live data with a token, otherwise the bundled `bitovi-training` sample. Shows check findings, frame errors and drop warnings. |
+| `report-sdk check [dir]`                   | The static check (decision D3) on the built code; exit 1 on errors. `--json` gives machine output for hooks.                                                                                                                                              |
+| `report-sdk build [dir]`                   | Bundles the entry into `dist/report.html`, runs `check`, and refuses on errors.                                                                                                                                                                           |
+| `report-sdk publish [dir]`                 | `build`, then creates or updates the saved report in the Reports space and uploads `report.html` as a new attachment (newest wins), with its source as `report.zip`. It writes the report id back to `report.config.json` and prints the links.           |
 
 `report.config.json` (in the report's folder):
 `{ name, jql, loadChildren?, fields?, space?: { project, issueType }, reportId?, reportSite? }`. `publish` looks up the
@@ -50,6 +51,20 @@ Jira app. It refuses to publish a `reportId` to a site other than its `reportSit
 - The token never reaches the browser. The dev page asks its own dev server for `/__issues`, and the server calls
   Jira.
 - No token: sample data, and `publish` refuses.
+
+## The source zip (22 Dec 2026)
+
+`report.html` can't be edited: it's minified, with no types, comments or separate files. So `publish` attaches the source
+as `report.zip`, until reports have a repository of their own.
+
+- **Going in:** a fixed list of files, not the whole folder, because everyone who can see the work item can download it.
+  `package.json` loses the author's local paths. `publish` stops if a file contains the token.
+- **Coming out:** anyone who can attach files can plant a zip, and Claude Code hooks and npm install scripts run by
+  themselves. `new --from` drops those, `CLAUDE.md` and hidden files, and refuses paths outside the folder.
+- **Together:** both files go up in one request, after `reportId` is saved, so the newest pair match and a download
+  updates the same report.
+- **Old attachments stay.** Deleting works with `write:jira-work`, but most people may delete only their own, and the old
+  ones are the only way back to an earlier version.
 
 ## The static check (decision D3)
 

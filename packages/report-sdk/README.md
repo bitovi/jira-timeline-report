@@ -20,14 +20,39 @@ npm run dev                          # http://127.0.0.1:5180
 (`src/report.ts`), types for the injected `reportSdk`, a `CLAUDE.md`, the `building-custom-reports` skill and Claude Code
 hooks that run the check.
 
+## Change a published report
+
+`publish` attaches the report's source, `report.zip`, beside `report.html`. The HTML is minified, so change the source:
+
+1. On the report's work item, download the newest `report.zip`. Don't unzip it.
+2. Unpack it into a new folder, with this checkout's SDK, skill and hooks:
+
+   ```bash
+   node_modules/.bin/tsx packages/report-sdk/bin/report-sdk.ts new ~/reports/their-report --from ~/Downloads/report.zip
+   ```
+
+3. Read the code, then work on it like any report. `publish` updates the same report. For a separate one, remove
+   `reportId` and `reportSite` from `report.config.json` and change its `name` first.
+
+**What's in the zip:** `report.config.json`, `package.json`, `package-lock.json`, `tsconfig.json`, `README.md`, `src/`,
+and any other file in the folder that the report imports. Everyone who can see the work item can download it. `publish`
+lists the files, names what it left out, and stops if one contains the API token. Hidden files (`.env.local`,
+`.claude/`) and `CLAUDE.md` never go in.
+
+**A downloaded zip is someone else's code.** `new --from` ignores any Claude Code settings, `CLAUDE.md`, hidden files and
+npm install scripts in it, and uses the template's. Its source still runs when you use it, so read it first.
+
+Reports published before `report.zip` existed have none until their author publishes again. If two people change a report
+at once, the last to publish wins; the older attachments stay on the work item.
+
 ## Commands (in the report's folder)
 
-| npm script        | What it does                                                                                                    |
-| ----------------- | --------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`     | A page that frames the report with the app's own `report-frame.html` and `mountWorkerFrame`. Saving reloads it. |
-| `npm run check`   | The static check (`--json` for tools). Exit 1 on errors.                                                        |
-| `npm run build`   | `dist/report.html`; refuses on check errors.                                                                    |
-| `npm run publish` | Build and check, then create or update the saved report in the Reports space and attach `report.html`.          |
+| npm script        | What it does                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`     | A page that frames the report with the app's own `report-frame.html` and `mountWorkerFrame`. Saving reloads it.         |
+| `npm run check`   | The static check (`--json` for tools). Exit 1 on errors.                                                                |
+| `npm run build`   | `dist/report.html`; refuses on check errors.                                                                            |
+| `npm run publish` | Build and check, then create or update the saved report in the Reports space and attach `report.html` and `report.zip`. |
 
 ## report.config.json
 
@@ -78,7 +103,9 @@ bin/report-sdk.ts       the CLI
 src/check.ts            static check (acorn); src/check.test.ts
 src/build.ts            bundle → report.html (shared with scripts/custom-reports/build-worker-report.mjs), then check
 src/dev.ts, dev-page/   the dev server and page
-src/jira.ts             token auth, loading issues, uploading report.html
+src/new.ts              a new folder, from the template or a report.zip
+src/source.ts           what goes into report.zip, and what may come out of it
+src/jira.ts             token auth, loading issues, uploading report.html and report.zip
 src/publish.ts          saved report through src/jira/reports/backend/space.ts, then upload
 src/reports-space.ts    the site's Reports space, and the check that reportId is on this site
 src/settings.ts         theme, team settings, and the context and rolled-up data built from them

@@ -3,19 +3,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { connectJira, uploadReportHtml } from './jira';
+import { connectJira, uploadReport } from './jira';
 import { CONFIG_FILE, loadProject } from './project';
 import { publish } from './publish';
+import { readSource } from './source';
 
 vi.mock('./build', () => ({
   buildReport: async () => ({
     html: '<p>report</p>',
     code: '',
+    modules: [],
     check: { ok: true, findings: [], packages: [], bytes: 1 },
   }),
   writeReport: () => 'dist/report.html',
 }));
-vi.mock('./jira', () => ({ connectJira: vi.fn(), uploadReportHtml: vi.fn() }));
+vi.mock('./jira', () => ({ connectJira: vi.fn(), uploadReport: vi.fn() }));
 
 type WorkItem = { key: string; fields: { summary: string; description: unknown } };
 
@@ -46,7 +48,7 @@ describe('publish', () => {
       },
     };
     vi.mocked(connectJira).mockResolvedValue({ siteUrl: 'https://acme.atlassian.net', jira } as never);
-    vi.mocked(uploadReportHtml).mockReset().mockResolvedValue({ id: 'att-1', filename: 'report.html' });
+    vi.mocked(uploadReport).mockReset().mockResolvedValue({ html: 'att-1', source: 'att-2' });
   });
 
   afterEach(() => {
@@ -56,15 +58,34 @@ describe('publish', () => {
 
   it('creates the saved report once, then updates it', async () => {
     const first = await run();
-    expect(first).toMatchObject({ issueKey: 'REPORTS-1', attachmentId: 'att-1', created: true });
+    expect(first).toMatchObject({
+      issueKey: 'REPORTS-1',
+      attachments: { html: 'att-1', source: 'att-2' },
+      created: true,
+    });
     expect(savedConfig()).toMatchObject({ reportId: first.reportId, reportSite: 'acme.atlassian.net' });
 
     expect(await run()).toMatchObject({ reportId: first.reportId, issueKey: 'REPORTS-1', created: false });
     expect(workItems).toHaveLength(1);
   });
 
+  it("attaches the source with the report's id, so a download updates the same report", async () => {
+    const { reportId } = await run();
+    const zip = vi.mocked(uploadReport).mock.calls[0][3];
+    const config = JSON.parse(Buffer.from(readSource(zip).files[CONFIG_FILE]).toString('utf8'));
+    expect(config).toMatchObject({ reportId, reportSite: 'acme.atlassian.net' });
+  });
+
+  it('writes nothing to Jira when the source contains the token', async () => {
+    vi.stubEnv('JIRA_API_TOKEN', 'secret-token');
+    writeFileSync(join(dir, 'README.md'), 'use secret-token');
+    await expect(run()).rejects.toThrow('README.md contains your Jira API token');
+    expect(workItems).toHaveLength(0);
+    expect(uploadReport).not.toHaveBeenCalled();
+  });
+
   it('reuses the work item when the first upload failed', async () => {
-    vi.mocked(uploadReportHtml).mockRejectedValueOnce(new Error('403'));
+    vi.mocked(uploadReport).mockRejectedValueOnce(new Error('403'));
     await expect(run()).rejects.toThrow('403');
     expect(savedConfig()).toMatchObject({ reportId: expect.any(String), reportSite: 'acme.atlassian.net' });
     const { reportId } = savedConfig();
