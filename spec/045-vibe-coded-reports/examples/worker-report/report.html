@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Example worker report</title>
+<!--
+  An example worker custom report (spec/045): plain JavaScript, no build step. Attach this file as report.html to a
+  saved report's work item. The app injects `reportSdk`; this code runs in a worker with no network and draws into a
+  fake DOM that the sandboxed report frame mirrors. The sandbox tests run this exact file
+  (playwright/sandbox/worker.spec.ts). What reports can do: docs/custom-reports-worker.md.
+-->
+<script type="application/json" id="report-manifest">
+  { "bridge": "2", "render": "worker" }
+</script>
+<script type="text/plain" id="report-worker">
+  const { root, onIssues } = reportSdk.connectReport();
+
+  root.innerHTML = `
+    <style>
+      .report { font: 14px/1.4 system-ui, sans-serif; color: #172b4d; }
+      .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #dfe1e6; }
+      .done { color: #216e4e; }
+    </style>
+    <div class="report">
+      <h2>Issues</h2>
+      <div class="controls">
+        <button type="button" id="toggle">Hide done</button>
+        <label>Filter <input id="filter" placeholder="Summary contains…" /></label>
+        <label>Status
+          <select id="category">
+            <option value="all">All</option>
+            <option value="new">To do</option>
+            <option value="indeterminate">In progress</option>
+            <option value="done">Done</option>
+          </select>
+        </label>
+      </div>
+      <p id="count">Loading issues…</p>
+      <table>
+        <thead><tr><th>Key</th><th>Summary</th><th>Status</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>`;
+
+  const toggle = root.querySelector('#toggle');
+  const count = root.querySelector('#count');
+  const rows = root.querySelector('#rows');
+  let issues;
+  let hideDone = false;
+  let filter = '';
+  let category = 'all';
+
+  // Raw issues have their fields keyed by display name.
+  const categoryOf = (issue) => issue.fields.Status?.statusCategory?.key ?? '';
+
+  function draw() {
+    if (!issues) return;
+    const shown = issues.filter(
+      (issue) =>
+        !(hideDone && categoryOf(issue) === 'done') &&
+        (category === 'all' || categoryOf(issue) === category) &&
+        String(issue.fields.Summary ?? '').toLowerCase().includes(filter.toLowerCase()),
+    );
+    count.textContent = `${shown.length} of ${issues.length} issue(s)`;
+    // textContent, not innerHTML, for anything from Jira.
+    rows.replaceChildren(
+      ...shown.map((issue) => {
+        const row = document.createElement('tr');
+        for (const text of [issue.key, issue.fields.Summary, issue.fields.Status?.name]) {
+          const cell = document.createElement('td');
+          cell.textContent = text ?? '';
+          row.append(cell);
+        }
+        if (categoryOf(issue) === 'done') row.lastChild.className = 'done';
+        return row;
+      }),
+    );
+  }
+
+  toggle.addEventListener('click', () => {
+    hideDone = !hideDone;
+    toggle.textContent = hideDone ? 'Show done' : 'Hide done';
+    draw();
+  });
+  root.querySelector('#filter').addEventListener('input', (event) => {
+    filter = event.target.value;
+    draw();
+  });
+  root.querySelector('#category').addEventListener('change', (event) => {
+    category = event.target.value;
+    draw();
+  });
+
+  onIssues((next) => {
+    issues = next;
+    draw();
+  });
+</script>

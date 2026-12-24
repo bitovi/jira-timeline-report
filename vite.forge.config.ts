@@ -4,6 +4,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
+import { reportFramePlugin } from './vite-plugin-report-frame';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
@@ -46,7 +48,9 @@ export default defineConfig({
   // Relative asset URLs. Forge serves the bundle from a path prefix rather than an origin root,
   // so Vite's default absolute `/assets/...` would resolve outside the app.
   base: './',
-  plugins: [react(), copyImages()],
+  // `reportFramePlugin` emits the worker custom report frame (`report-frame.html` + its hashed script, spec/045) at
+  // the top of `dist-forge/`, next to `index.html`, where `WorkerReport`'s `./report-frame.html` resolves.
+  plugins: [react(), copyImages(), reportFramePlugin()],
   publicDir: false,
   resolve: {
     // `forge/index.html`'s entry script is `../src/forge.main.ts` — relative to the *document*, not

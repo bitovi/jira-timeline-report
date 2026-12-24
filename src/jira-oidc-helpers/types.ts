@@ -102,6 +102,8 @@ export type RequestHelper = <TValues = any[], TIssues = OidcJiraIssue[] | JiraIs
     method?: string;
     body?: string;
     headers?: Record<string, string>;
+    /** `'text'` resolves with the body as a string instead of parsed JSON (e.g. attachment content). */
+    responseType?: 'json' | 'text';
   },
 ) => Promise<RequestHelperResponse<TValues, TIssues>>;
 

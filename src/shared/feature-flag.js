@@ -5,9 +5,31 @@ function toBoolean(b) {
   return !!b;
 }
 
+/**
+ * Reads `localStorage` without throwing. Pipeline code that defines flags also runs inside the
+ * custom-report sandbox (spec/045): an opaque-origin frame where touching `localStorage` throws a
+ * SecurityError. There, every flag reads as unset.
+ */
+function readStorage(key) {
+  try {
+    return globalThis.localStorage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Defines a localStorage-backed feature flag and returns a function that reads its current value.
+ *
+ * Nothing is read at definition time — modules call this at import, and importing must stay
+ * side-effect free so the roll-up pipeline can load where storage is unavailable.
+ */
 export function defineFeatureFlag(key, description, convertValue, defaultValue = 'ON') {
   convertValue = convertValue || toBoolean;
-  flags[key] = readFeatureFlag();
+  Object.defineProperty(flags, key, {
+    enumerable: true,
+    get: readFeatureFlag,
+  });
   Object.defineProperty(flags, key + ' read details', {
     get: function () {
       console.log(
@@ -32,8 +54,7 @@ ${description}
   });
 
   function readFeatureFlag() {
-    const value = localStorage.getItem(key);
-    return convertValue(value);
+    return convertValue(readStorage(key));
   }
   return readFeatureFlag;
 }

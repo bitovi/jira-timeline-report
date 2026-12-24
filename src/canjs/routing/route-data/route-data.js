@@ -105,6 +105,11 @@ export const REPORTS = reports.map((report) => {
   };
 });
 
+// Report types with no issue type of their own: a report-of-reports' sections each read their own,
+// and a custom report (spec/045) gets every loaded issue. Defaulting one would write it into the URL
+// and make the open saved report look edited.
+const REPORT_TYPES_WITHOUT_ISSUE_TYPE = new Set(['report-of-reports', 'custom']);
+
 export class RouteData extends ObservableObject {
   static props = {
     // passed values
@@ -456,7 +461,9 @@ export class RouteData extends ObservableObject {
         let resolved = false;
         const recompute = () => {
           const baseFields = this.fieldsToRequest;
-          const next = baseFields ? [...new Set([...baseFields, ...this.tableColumnFields])] : undefined;
+          const next = baseFields
+            ? [...new Set([...baseFields, ...this.tableColumnFields, ...(this.customReportFields || [])])]
+            : undefined;
           let changed;
           if (!resolved || (next === undefined) !== (current === undefined)) {
             changed = true;
@@ -473,6 +480,7 @@ export class RouteData extends ObservableObject {
         };
         listenTo('fieldsToRequest', recompute);
         listenTo('tableColumnFields', recompute);
+        listenTo('customReportFields', recompute);
         listenTo('fieldMaps', recompute);
         recompute();
       },
@@ -711,11 +719,10 @@ export class RouteData extends ObservableObject {
             return;
           }
 
-          // A report-of-reports has no issue type of its own — each section reads its own — so
-          // there is nothing to default or validate. Without this, switching a saved report to one
-          // wrote the old report's top level into the URL: the switch drops the JQL, but
-          // `derivedIssues` still holds the old results when this re-runs on the URL change.
-          if (this.primaryReportType === 'report-of-reports') {
+          // Nothing to default or validate. Without this, switching a saved report to a
+          // report-of-reports wrote the old report's top level into the URL: the switch drops the
+          // JQL, but `derivedIssues` still holds the old results when this re-runs on the URL change.
+          if (REPORT_TYPES_WITHOUT_ISSUE_TYPE.has(this.primaryReportType)) {
             return;
           }
 
@@ -909,11 +916,8 @@ export class RouteData extends ObservableObject {
             return;
           }
 
-          // A report-of-reports has no issue type of its own — each section reads its own — so
-          // there is nothing to default or validate. Without this, switching a saved report to one
-          // wrote the old report's top level into the URL: the switch drops the JQL, but
-          // `derivedIssues` still holds the old results when this re-runs on the URL change.
-          if (this.primaryReportType === 'report-of-reports') {
+          // Same as selectedIssueType: nothing to default or validate.
+          if (REPORT_TYPES_WITHOUT_ISSUE_TYPE.has(this.primaryReportType)) {
             return;
           }
 
@@ -1071,6 +1075,11 @@ export class RouteData extends ObservableObject {
         },
       },
     }),
+
+    // Custom reports (spec/045): Jira fields a saved custom report needs beyond the app's defaults, by display name
+    // (e.g. ["Assignee", "Target start"]). Saved in the report's queryParams like any setting; `report-sdk publish`
+    // writes it from the report's `fields`. Folded into `allFieldsToRequest`, so changing it refetches.
+    customReportFields: saveJSONToUrlButAlsoLookAtReport_DataWrapper('customReportFields', [], Array, JSON),
 
     // Table report (spec/012-table-and-grouper Phase 5) routing properties, namespaced with a `table`
     // prefix. Ephemeral UI toggles (expand/collapse of tree rows and groups) are NOT persisted; they

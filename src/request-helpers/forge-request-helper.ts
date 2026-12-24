@@ -9,6 +9,7 @@ type RequestOptions = {
   method?: string;
   body?: string;
   headers?: Record<string, string>;
+  responseType?: 'json' | 'text';
 };
 
 /**
@@ -45,7 +46,7 @@ const toRestPath = (urlFragment: string): string => {
 export function getForgeRequestHelper(): RequestHelper {
   return <TValues = any[], TIssues = unknown>(urlFragment: string, options: RequestOptions = {}) => {
     const headers: Record<string, string> = {
-      Accept: 'application/json',
+      Accept: options.responseType === 'text' ? '*/*' : 'application/json',
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
     };
@@ -54,6 +55,9 @@ export function getForgeRequestHelper(): RequestHelper {
       method: options.method || 'GET',
       headers,
       ...(options.body ? { body: options.body } : {}),
-    }).then(responseToJSON) as unknown as Promise<RequestHelperResponse<TValues, TIssues>>;
+    }).then(
+      (response): Promise<unknown> =>
+        options.responseType === 'text' && response.ok ? response.text() : responseToJSON(response),
+    ) as unknown as Promise<RequestHelperResponse<TValues, TIssues>>;
   };
 }

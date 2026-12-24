@@ -1,0 +1,7 @@
+{
+  "name": "My custom report",
+  "jql": "created >= -7d",
+  "loadChildren": false,
+  "fields": [],
+  "entry": "src/report.ts"
+}

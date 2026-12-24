@@ -16,10 +16,21 @@ import {
 import { notEmpty } from '../../shared/helpers';
 import { DateAndIssueKeys, WithWorkTypeRollups } from '../work-type/work-type';
 
-//!! This breaks the "clean" jira folder.  We should probably give these as arguments.
-import { roundDateByRoundToParam } from '../../../canjs/routing/utils/round.js';
+import { roundDate } from '../../../utils/date/round.js';
 
 const workTypeWithChildren = ['children', ...workTypes] as const;
+
+type DateRounder = (date: Date) => Date;
+const roundStrategies = roundDate as Record<string, { start: DateRounder; end: DateRounder }>;
+
+/**
+ * End-of-period rounding for `roundTo` ("day", "week", "month", "quarter", "halfQuarter"). Taken as a
+ * parameter rather than read from `routeData` so this module stays free of app routing state and can
+ * run inside the custom-report sandbox (spec/045). Unknown keys fall back to `day` (no rounding).
+ */
+function roundEnd(roundTo: string): DateRounder {
+  return roundStrategies[roundTo]?.end ?? roundStrategies.day.end;
+}
 const WIGGLE_ROOM = 0;
 
 type PeriodStatus = {
@@ -131,13 +142,14 @@ export function calculateReportStatuses<
     WithWarningIssues &
     Partial<WithWorkState> &
     WithIssueLastPeriod<WithDateRollup & WithWorkTypeRollups>,
->(issues: IssueOrRelease<T>[], when: Date): IssueOrRelease<T & WithRollupStatus>[] {
+>(issues: IssueOrRelease<T>[], when: Date, roundTo: string = 'day'): IssueOrRelease<T & WithRollupStatus>[] {
   const getIssuesByKeys = makeGetIssuesByKeys(issues);
+  const end = roundEnd(roundTo);
 
   return issues.map((issue) => {
     return {
       ...issue,
-      rollupStatuses: calculateStatuses(issue, getIssuesByKeys, when),
+      rollupStatuses: calculateStatuses(issue, getIssuesByKeys, when, end),
     };
   });
 }
@@ -160,7 +172,7 @@ function calculateStatuses<
     Partial<WithWorkState> &
     WithIssueLastPeriod<WithDateRollup & WithWorkTypeRollups>,
   U extends IssueOrRelease & WithBlockedStatuses & Partial<WithWarningIssues> & Partial<WithWorkState>,
->(issueWithPriorTiming: IssueOrRelease<T>, getIssuesByKeys: (keys: string[]) => U[], when: Date) {
+>(issueWithPriorTiming: IssueOrRelease<T>, getIssuesByKeys: (keys: string[]) => U[], when: Date, end: DateRounder) {
   const timingData = prepareTimingData(issueWithPriorTiming);
 
   const isIssue = isDerivedIssue(issueWithPriorTiming);
@@ -188,7 +200,7 @@ function calculateStatuses<
     timingData.rollup.status = 'warning';
     timingData.rollup.statusFrom = { message: 'This or a child is in a warning status' };
   } else {
-    Object.assign(timingData.rollup, timedStatus(timingData.rollup));
+    Object.assign(timingData.rollup, timedStatus(timingData.rollup, end));
   }
 
   // Blocked/Warning/Complete are plain, always-current-state values above. Newly started/
@@ -210,7 +222,7 @@ function calculateStatuses<
     state: isIssue ? workState.own : workState.state,
     blocked: isIssue && !!issueWithPriorTiming.blockedStatusIssues?.length,
     warning: isIssue && !!issueWithPriorTiming.warningIssues?.length,
-    timing: timingOverride(timingData.rollup),
+    timing: timingOverride(timingData.rollup, end),
   });
   const childMismatch = getChildMismatch(workState);
   if (childMismatch) {
@@ -220,7 +232,7 @@ function calculateStatuses<
   // do all the others
   for (let workCategory of workTypes) {
     if (timingData[workCategory]) {
-      setWorkTypeStatus(timingData[workCategory], getIssuesByKeys, workState.workTypeIssueKeys?.[workCategory]);
+      setWorkTypeStatus(timingData[workCategory], getIssuesByKeys, end, workState.workTypeIssueKeys?.[workCategory]);
     }
   }
 
@@ -317,11 +329,14 @@ export function getChildMismatch(workState: WorkStateRollup): ChildMismatch | un
 }
 
 /** `timedStatus`'s Behind / Ahead / New checks, without its "dates have passed" rule. */
-function timingOverride(timedRecord: DatesIssueKeysLastPeriodAndStatus): 'behind' | 'ahead' | 'new' | null {
+function timingOverride(
+  timedRecord: DatesIssueKeysLastPeriodAndStatus,
+  end: DateRounder,
+): 'behind' | 'ahead' | 'new' | null {
   if (timedRecord.due == null) return null;
   if (timedRecord.lastPeriod?.due) {
-    const due = roundDateByRoundToParam.end(timedRecord.due);
-    const lastDue = roundDateByRoundToParam.end(timedRecord.lastPeriod.due);
+    const due = end(timedRecord.due);
+    const lastDue = end(timedRecord.lastPeriod.due);
     if (due > lastDue) return 'behind';
     if (due < lastDue) return 'ahead';
   } else if (!timedRecord.lastPeriod) {
@@ -335,6 +350,7 @@ function setWorkTypeStatus<
 >(
   timingData: DatesIssueKeysLastPeriodAndStatus,
   getIssuesByKeys: (keys: string[]) => T[],
+  end: DateRounder,
   // Every issue of this work type, dated or not. Jira mode colors the lane by all of them; the
   // timing `issueKeys` only list issues with dates.
   jiraIssueKeys: string[] = [],
@@ -357,7 +373,7 @@ function setWorkTypeStatus<
     timingData.status = 'blocked';
     timingData.statusFrom = { message: 'This or a child is in a blocked status' };
   } else {
-    Object.assign(timingData, timedStatus(timingData));
+    Object.assign(timingData, timedStatus(timingData, end));
   }
 
   const laneKeys = [...new Set([...(timingData.issueKeys ?? []), ...jiraIssueKeys])];
@@ -376,35 +392,29 @@ function setWorkTypeStatus<
       ),
       blocked: laneIssues.some((issue) => issue?.blockedStatusIssues?.length),
       warning: laneIssues.some((issue) => issue?.warningIssues?.length),
-      timing: timingOverride(timingData),
+      timing: timingOverride(timingData, end),
     });
   }
 }
 
-function timedStatus(timedRecord: DatesIssueKeysLastPeriodAndStatus): PeriodStatus {
+function timedStatus(timedRecord: DatesIssueKeysLastPeriodAndStatus, end: DateRounder): PeriodStatus {
   if (timedRecord.due == null) {
     return { status: 'unknown', statusFrom: { message: 'there is no timing data' } };
   }
   // if now is after the complete date
   // we force complete ... however, we probably want to warn if this isn't in the
   // completed state
-  else if (roundDateByRoundToParam.end(timedRecord.due) < new Date()) {
+  else if (end(timedRecord.due) < new Date()) {
     return {
       status: 'complete',
       statusFrom: { message: 'Issue is in the past, but not marked as done', warning: true },
     };
-  } else if (
-    timedRecord.lastPeriod?.due &&
-    roundDateByRoundToParam.end(timedRecord.due) > roundDateByRoundToParam.end(timedRecord.lastPeriod.due)
-  ) {
+  } else if (timedRecord.lastPeriod?.due && end(timedRecord.due) > end(timedRecord.lastPeriod.due)) {
     return {
       status: 'behind',
       statusFrom: { message: 'This was due earlier last period', warning: true },
     };
-  } else if (
-    timedRecord.lastPeriod?.due &&
-    roundDateByRoundToParam.end(timedRecord.due) < roundDateByRoundToParam.end(timedRecord.lastPeriod.due)
-  ) {
+  } else if (timedRecord.lastPeriod?.due && end(timedRecord.due) < end(timedRecord.lastPeriod.due)) {
     return { status: 'ahead', statusFrom: { message: 'Ahead of schedule compared to last time' } };
   } else if (!timedRecord.lastPeriod) {
     return { status: 'new', statusFrom: { message: 'Unable to find this last period' } };

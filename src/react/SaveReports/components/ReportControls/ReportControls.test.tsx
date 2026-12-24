@@ -79,6 +79,24 @@ it.each([false, true])('should detach when the detach item is clicked and dirty 
   expect(detachReport).toHaveBeenCalled();
 });
 
+// A custom report (spec/045) runs a file attached to its own work item: a copy wouldn't carry the
+// file, and detaching drops the id the report needs to find it. Saving and resetting are safe.
+it('should offer only save and reset changes for a dirty report that cannot be copied or detached', async () => {
+  render(<ReportControls hasSelectedReport={true} isDirty={true} canCopy={false} canDetach={false} />);
+  await openMenu();
+
+  expect(screen.queryByText(SAVE_CHANGES_TEXT)).toBeInTheDocument();
+  expect(screen.queryByText(RESET_TEXT)).toBeInTheDocument();
+  expect(screen.queryByText(SAVE_NEW_TEXT)).not.toBeInTheDocument();
+  expect(screen.queryByText(DETACH_TEXT)).not.toBeInTheDocument();
+});
+
+it('should show no menu for a clean report that cannot be copied or detached', () => {
+  render(<ReportControls hasSelectedReport={true} isDirty={false} canCopy={false} canDetach={false} />);
+
+  expect(screen.queryByRole('button', { name: TRIGGER_LABEL })).not.toBeInTheDocument();
+});
+
 it('should open the save modal from both names for it', async () => {
   const openModal = vi.fn();
   const { unmount } = render(<ReportControls hasSelectedReport={true} isDirty={false} openModal={openModal} />);
