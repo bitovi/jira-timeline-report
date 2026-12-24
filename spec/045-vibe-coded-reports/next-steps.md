@@ -101,7 +101,7 @@ including a known-failing `stats-analyzer.test.ts` — another reason not to bui
    and have each site read the definition. Ask whether to migrate the existing types in the same change.
 2. ✅ **`frame-src 'none'` page-wide or per custom report?** Moot since 6 Dec: the app page gets no
    policy; the report frame page carries it (handoff §3.6).
-3. **Where the npm SDK package lives** (handoff §9.4) — blocks step 5.3.
+3. **Where the npm SDK package lives** (handoff §9.4, now in [npm-package.md](./npm-package.md)) — blocks step 5.3.
 4. **Should a report request data (two-way bridge) or keep receiving it (push)?** The handoff's protocol
    is pull (`getData`/`getContext`/`getIssues`); the slice is push. Keep push as the default even after
    the bridge exists? A report needs `getContext` to run roll-ups either way.
@@ -152,7 +152,7 @@ Each ends with a check that proves it.
    `dist-report-sdk/report-sdk-runtime.v1.js` only for `"sdk": "host"`.
 5. **`customReport.fields`** on `Report` (`src/jira/reports/fetcher.ts`): extra fields unioned into the
    load (`allFieldsToRequest`); keep it through app saves.
-6. **SDK npm package + template** (after 4.3): from `spikes/report-template/`; Vite single-file build,
+6. **SDK npm package + template** (after 4.3; _outdated, see [npm-package.md](./npm-package.md)_): from `spikes/report-template/`; Vite single-file build,
    plugin writes the file declaration and prints the `customReport` value. Update the skill to use it.
 7. **Forge:** add `permissions.content.scripts: [unsafe-inline]` to `manifest.yml` (major version —
    handoff §9.3), deploy to prodcheck, verify the same flow. Forge's request helper already supports

@@ -23,6 +23,8 @@ const ensureDomParser = () => {
 export interface BuiltReport {
   html: string;
   code: string;
+  /** The path of each file in the bundle, for `collectSource`. */
+  modules: string[];
   check: CheckResult;
 }
 
@@ -34,7 +36,7 @@ export async function buildReport(project: Project): Promise<BuiltReport> {
   };
   const html = toReportHtml(code) as string;
   const check = await checkReport({ html, modules: await withAuthorSources(modules), projectDir: project.dir });
-  return { html, code, check };
+  return { html, code, modules: modules.map(({ id }) => id), check };
 }
 
 /**

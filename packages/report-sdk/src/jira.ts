@@ -9,6 +9,7 @@ import { CORE_FIELDS } from '../../../src/stateful-data/core-fields';
 import type { AllTeamData } from '../../../src/report-sdk/types';
 import { createNormalizeConfiguration } from '../../../src/react/SettingsSidebar/components/TeamConfiguration/components/Teams/shared/normalize';
 import type { JiraEnv, ReportConfig } from './project';
+import { SOURCE_FILENAME } from './source';
 
 export type JiraHelpers = ReturnType<typeof createJiraHelpers>;
 
@@ -149,10 +150,19 @@ export async function loadIssues(
   }
 }
 
-/** Attaches `html` as a new `report.html` (Jira keeps the name; the app runs the newest one). */
-export async function uploadReportHtml(connection: JiraConnection, issueKey: string, html: string) {
+/**
+ * Attaches a new `report.html` (Jira keeps the name; the app runs the newest one) and its source, `report.zip`. In one
+ * request, so a failed upload can't leave the newest of each from different versions.
+ */
+export async function uploadReport(
+  connection: JiraConnection,
+  issueKey: string,
+  html: string,
+  source: Uint8Array<ArrayBuffer>,
+) {
   const form = new FormData();
   form.append('file', new Blob([html], { type: 'text/html' }), 'report.html');
+  form.append('file', new Blob([source], { type: 'application/zip' }), SOURCE_FILENAME);
   const response = await connection.request(`api/3/issue/${encodeURIComponent(issueKey)}/attachments`, {
     method: 'POST',
     headers: { 'X-Atlassian-Token': 'no-check' },
@@ -160,9 +170,10 @@ export async function uploadReportHtml(connection: JiraConnection, issueKey: str
   });
   if (!response.ok) {
     throw new Error(
-      `Uploading report.html to ${issueKey} failed: ${response.status} ${(await response.text()).slice(0, 300)}`,
+      `Uploading report.html and ${SOURCE_FILENAME} to ${issueKey} failed: ${response.status} ${(await response.text()).slice(0, 300)}`,
     );
   }
-  const [attachment] = (await response.json()) as { id: string; filename: string }[];
-  return attachment;
+  const attachments = (await response.json()) as { id: string; filename: string }[];
+  const idOf = (name: string) => attachments.find(({ filename }) => filename === name)?.id;
+  return { html: idOf('report.html'), source: idOf(SOURCE_FILENAME) };
 }

@@ -19,9 +19,12 @@ node_modules/.bin/tsx packages/report-sdk/bin/report-sdk.ts new ../my-report   #
 cd ../my-report && cp .env.local.example .env.local                           # JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN
 npm run dev       # the real report frame + live data (or sample data without a token)
 npm run check     # static check; hooks in the template run it after edits and before publish
-npm run publish   # creates/updates the saved report in the Reports space and attaches report.html
+npm run publish   # creates/updates the saved report in the Reports space, attaches report.html and report.zip
 ```
 
+- **To change a published report**, never edit its minified `report.html`: download the newest `report.zip` from its work
+  item and run `report-sdk new <dir> --from <report.zip>`. `publish` then updates that report; remove `reportId` and
+  `reportSite` for a separate one. The zip is someone else's code: read it before running it.
 - `report.config.json`: `name`, `jql`, `loadChildren`, `fields` (extra display names), and `reportId` with its
   `reportSite` (written by the first publish). `publish` looks up the Reports space from the web app's settings; set
   `space` (`{ project, issueType }`) only on a site that just uses the Jira app, whose settings a token can't read.
