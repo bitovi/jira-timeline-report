@@ -6,7 +6,7 @@ Status: **draft for a veto** (18 Dec 2026, Mike). Built on the assumptions marke
 
 A person, or their coding agent, writes a worker custom report on their laptop against real Jira data. They check it,
 build it and publish it to a saved report, with no copy-pasting into Jira and no way to drift from what the app runs.
-Good enough for an internal author first; an npm package later.
+Good enough for an internal author first; an npm package later ([npm-package.md](./npm-package.md)).
 
 ## Shape
 
@@ -89,7 +89,7 @@ security boundary: the sandbox is.
 
 ## Not in v1
 
-- An npm package, and Python.
+- An npm package (proposal: [npm-package.md](./npm-package.md)), and Python.
 - Saved Timing settings in `dev` (it uses the app's defaults). Team settings, theme and rolled-up data were added on 21
   Dec: [rolled-up-data.md](./rolled-up-data.md).
 - The app re-running `check` on open.

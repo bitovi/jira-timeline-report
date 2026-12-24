@@ -64,7 +64,8 @@ off the page.
    can see it in Jira. The agent sets it at upload by editing that JSON. Anything needed only to build
    the page around the downloaded file stays in the file (the _file declaration_: bridge version, SDK
    mode).
-4. **Reports bundle the SDK; the host-injected runtime is the exception** (29 Nov). The main way to
+4. **Reports bundle the SDK; the host-injected runtime is the exception** (29 Nov). _Outdated for worker
+   reports: the app injects `reportSdk` and sends `data.rolledUp`. See [npm-package.md](./npm-package.md)._ The main way to
    make a report is a local npm build that imports our SDK package (bridge client, roll-up pipeline,
    types) and bundles it. The host injects its runtime only when a file declares `"sdk": "host"` —
    kept for hand-written reports with no build step.
@@ -269,7 +270,7 @@ roundTo)` takes rounding as a parameter. `src/report-sdk/host-bundle.test.ts` bu
    separate host) are recorded in spec "Open decisions → Web sandbox host".
 3. **When to ship the major version** carrying `scripts: unsafe-inline` (bundle with the next planned
    major?).
-4. **Where the npm package lives**: a workspace package in this repo (shares `src/` directly) or its own
+4. **Where the npm package lives** (now in [npm-package.md](./npm-package.md)): a workspace package in this repo (shares `src/` directly) or its own
    repo (cleaner publishing, copies or depends on app code).
 5. **What-if capacity override**: `ReportContext.teamData` is the saved team settings, so a custom
    report never sees an unsaved Auto-Scheduler what-if. Probably right for a published report; confirm.
@@ -334,7 +335,7 @@ with a `report.html` attached to its work item. Example file:
    selection exist from the first slice): request validation (`getData` names, bounded JQL),
    file-declaration parsing, the bridge host with injected data loading. Unit tests, plus a Playwright test running the attack suite under the
    replayed Forge CSP in Chromium, Firefox and WebKit.
-3. **SDK npm package + template** (after §9.4): package `src/report-sdk/` (bridge client, pipeline,
+3. **SDK npm package + template** (after §9.4; _outdated, see [npm-package.md](./npm-package.md)_): package `src/report-sdk/` (bridge client, pipeline,
    types); mock dev host with date-shifted sample data; Vite plugin that writes the file declaration
    and prints the `customReport` value; template from `spikes/report-template/`. This is the main way reports get
    made, so it comes before the app side.
