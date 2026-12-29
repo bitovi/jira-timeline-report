@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Remote DOM spike</title>
+    <style>
+      /* Keeps whatever the report draws inside its box: fixed descendants are clipped to it. */
+      #report {
+        contain: paint;
+        overflow: clip;
+        isolation: isolate;
+        min-height: 200px;
+        margin: 16px;
+        border: 1px solid #ddd;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Remote DOM spike host</h1>
+    <div id="report"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

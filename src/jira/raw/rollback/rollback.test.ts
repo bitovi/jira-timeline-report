@@ -1,7 +1,7 @@
 // tests/rollback.test.ts
 
 import { expect, test } from 'vitest';
-import { rollbackIssue } from './rollback';
+import { rollbackIssue, rollbackIssues } from './rollback';
 import { JiraIssue, Changelog, Sprint, FixVersion, Status } from '../../shared/types';
 
 export const Time: Record<string, Date> = {
@@ -212,4 +212,15 @@ test('sprint rollback', () => {
     },
     rollbackMetadata: { rolledbackTo: Time.oneHourAgo },
   });
+});
+
+// Jira omits `fixVersions` when the project has no Fix versions field (e.g. a team-managed project with Releases off).
+test('rollbackIssues tolerates issues without Fix versions', () => {
+  const issue = {
+    key: 'TM-1',
+    changelog: [],
+    fields: { Status: { id: '1', name: 'To Do' } },
+  } as unknown as JiraIssue;
+
+  expect(() => rollbackIssues([issue], Time.oneHourAgo)).not.toThrow();
 });

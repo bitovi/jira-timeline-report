@@ -53,7 +53,7 @@ export const getSimplifiedIssueHierarchy = makeCacheable(({ jiraHelpers, isLogge
   }
 });
 
-function simplifyIssueHierarchy(types) {
+export function simplifyIssueHierarchy(types) {
   if (!types || types.length === 0) {
     return [];
   }

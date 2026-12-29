@@ -30,6 +30,7 @@ const toneByKey: Record<string, ReportTypeTone> = {
   'time-in-status': 'tis',
   cards: 'cards',
   'report-of-reports': 'ror',
+  custom: 'neutral',
 };
 
 /**

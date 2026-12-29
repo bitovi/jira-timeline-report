@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { reportFramePlugin } from './vite-plugin-report-frame';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -53,7 +54,8 @@ const serveFreshProductionCss = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [react(), serveFreshProductionCss()],
+  // `reportFramePlugin` adds the worker custom report frame (`report-frame.html`, spec/045) to the build and serves it.
+  plugins: [react(), serveFreshProductionCss(), reportFramePlugin()],
   // Some transitive editor deps reference `process.env.CI` at module scope — notably
   // `@atlaskit/media-state` (pulled in via `@atlaskit/jql-editor` → `@atlaskit/emoji`). Vite
   // only substitutes `process.env.NODE_ENV`, so the bare `process` throws "process is not

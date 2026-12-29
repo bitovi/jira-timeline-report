@@ -1,0 +1,12 @@
+{
+  "name": "my-report",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "report-sdk": "echo 'Not set up on this machine. In a Status Reports checkout, run: report-sdk new <dir> --from <report.zip>' && exit 1",
+    "dev": "npm run --silent report-sdk -- dev .",
+    "check": "npm run --silent report-sdk -- check .",
+    "build": "npm run --silent report-sdk -- build .",
+    "publish": "npm run --silent report-sdk -- publish ."
+  }
+}

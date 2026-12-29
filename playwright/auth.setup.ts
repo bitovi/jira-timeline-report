@@ -27,15 +27,17 @@ setup('authenticate', async ({ page }) => {
   await loginButton.waitFor({ state: 'visible' });
   await loginButton.click();
 
-  const inputUsername = await page.getByPlaceholder('Enter your email');
+  // Atlassian serves two versions of this form at random. Only the older one has placeholders, and the
+  // newer one adds "Continue with Google" / "Log in with passkey" buttons, so match test ids and exact names.
+  const inputUsername = page.getByTestId('username');
   await inputUsername.click();
   await inputUsername.fill(process.env.JIRA_TEST_USERNAME || '');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
-  const inputPassword = await page.getByPlaceholder('Enter password');
+  const inputPassword = page.getByTestId('password');
   await inputPassword.click();
   await inputPassword.fill(process.env.JIRA_TEST_PASSWORD || '');
-  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
 
   const totpInput = page.getByLabel('6-digit verification code');
   await totpInput.waitFor({ state: 'visible' });

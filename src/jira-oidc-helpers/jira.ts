@@ -47,6 +47,42 @@ export function fetchJiraIssue(config: Config) {
   };
 }
 
+/** One entry of an issue's `attachment` field. */
+export interface JiraAttachment {
+  id: string;
+  filename: string;
+  created: string;
+  size?: number;
+  mimeType?: string;
+  author?: { accountId?: string; displayName?: string };
+}
+
+/** The attachments on one issue, as the viewer can see them. */
+export function fetchJiraIssueAttachments(config: Config) {
+  return async (issueKey: string): Promise<JiraAttachment[]> => {
+    const issue = (await config.requestHelper(
+      `/api/3/issue/${encodeURIComponent(issueKey)}?fields=attachment`,
+    )) as unknown as { fields?: { attachment?: JiraAttachment[] } };
+
+    return issue.fields?.attachment ?? [];
+  };
+}
+
+/**
+ * An attachment's content as text. `redirect=false` makes Jira stream the bytes itself rather than
+ * redirect to the media service — a cross-origin redirect drops the hosted app's bearer token.
+ */
+export function fetchAttachmentContent(config: Config) {
+  return async (attachmentId: string): Promise<string> => {
+    const text = await config.requestHelper(
+      `/api/3/attachment/content/${encodeURIComponent(attachmentId)}?redirect=false`,
+      { responseType: 'text' },
+    );
+
+    return text as unknown as string;
+  };
+}
+
 /** One comment as the comment endpoint returns it. `body` is an ADF document. */
 export interface JiraComment {
   id?: string;

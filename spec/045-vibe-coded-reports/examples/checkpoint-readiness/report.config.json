@@ -1,0 +1,31 @@
+{
+  "name": "Checkpoint Readiness (demo)",
+  "jql": "key in (IMP-99, IMP-100, IMP-61, IMP-63, IMP-64, IMP-66, IMP-67, IMP-9, IMP-10, IMP-168, IMP-123, IMP-116, IMP-3)",
+  "loadChildren": true,
+  "fields": [
+    "Assignee",
+    "Business Lead",
+    "Description",
+    "Due date",
+    "Engineering Lead",
+    "Executive Sponsor",
+    "Increment Details",
+    "Labels",
+    "Linked Issues",
+    "Start date",
+    "Story points",
+    "Story points confidence",
+    "Story points median",
+    "Target end",
+    "Target start",
+    "Team",
+    "Tech Lead",
+    "Workstream Details"
+  ],
+  "entry": "src/report.ts",
+  "space": {
+    "project": "STARAPTEST",
+    "issueType": "Story"
+  },
+  "reportId": "8a5a96d2-0511-49fe-83d2-53f6591817e0"
+}

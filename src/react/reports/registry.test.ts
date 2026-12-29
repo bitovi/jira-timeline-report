@@ -15,12 +15,12 @@ describe('report component registry', () => {
   });
 
   // A document can't nest inside another one, and including it would put registry.ts in a cycle
-  // with ChildReport.
-  it('offers every report except report-of-reports to embedded children', () => {
+  // with ChildReport. Custom reports look up the page's own saved report, so they aren't offered yet.
+  it('offers every report except report-of-reports and custom to embedded children', () => {
     expect(Object.keys(embeddableReportComponents).sort()).toEqual(
       reports
         .map((report) => report.key)
-        .filter((key) => key !== 'report-of-reports')
+        .filter((key) => key !== 'report-of-reports' && key !== 'custom')
         .sort(),
     );
   });

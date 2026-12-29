@@ -151,7 +151,7 @@ function getVersionsFromIssues(issues: JiraIssue[]): FieldLookup<FixVersion> {
   const ids = new Map<string, FixVersion>();
   const names = new Map<string, FixVersion>();
   for (const issue of issues) {
-    for (const version of issue.fields['Fix versions']) {
+    for (const version of issue.fields['Fix versions'] || []) {
       ids.set(version.id, version);
       names.set(version.name, version);
     }

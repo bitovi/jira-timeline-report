@@ -1,0 +1,10 @@
+{
+  "name": "@bitovi/status-reports-report-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Author harness for Status Reports worker custom reports (spec/045). Runs on this repo's node_modules for now.",
+  "type": "module",
+  "bin": {
+    "report-sdk": "./bin/report-sdk.ts"
+  }
+}

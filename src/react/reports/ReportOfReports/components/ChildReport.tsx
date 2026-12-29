@@ -159,6 +159,11 @@ const ChildReportView: FC<ChildReportProps> = ({
     return <ChildMessage>A Report of Reports cannot be embedded inside another one.</ChildMessage>;
   }
 
+  // Not embeddable yet: its frame and its saved-report lookup assume it is the page's own report.
+  if (reportType === 'custom') {
+    return <ChildMessage>Custom reports cannot be embedded in a Report of Reports yet.</ChildMessage>;
+  }
+
   // `config.primaryReportType` is clamped to a real report type (ChildReportConfig.js), so the
   // `!PrimaryReport` backstop below can't see a dead key — a child saved as `table2` would render a
   // Gantt instead. Check the raw saved value for that, same as the shell does. Compared against the

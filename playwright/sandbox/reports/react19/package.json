@@ -1,0 +1,9 @@
+{
+  "name": "sandbox-react19-report",
+  "private": true,
+  "description": "A React 19 worker report for the custom-report sandbox tests (spec/045). Its own package because the app is on React 18. Installed by playwright/sandbox/global-setup.ts.",
+  "dependencies": {
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  }
+}

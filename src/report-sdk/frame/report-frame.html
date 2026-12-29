@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      The report frame (spec/045 § 0). The app frames this page with sandbox="allow-scripts" only. This policy
+      narrows whatever the host sends, and the report's blob: worker inherits it: no network, our own scripts only,
+      no inline script or handlers. style-src 'unsafe-inline' is for the report's style attributes and <style>
+      elements; the policy still blocks every url() they name. Documented in docs/custom-reports-worker.md.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; worker-src blob:; img-src data: blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Custom report</title>
+    <style>
+      html {
+        display: flow-root;
+        overflow: hidden;
+      }
+      html[data-scrolls] {
+        overflow: auto;
+      }
+      body {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="report-output"></div>
+    <script src="%REPORT_FRAME_SCRIPT%"></script>
+  </body>
+</html>
