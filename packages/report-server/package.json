@@ -1,0 +1,10 @@
+{
+  "name": "@bitovi/status-reports-report-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local prototype: builds and previews custom reports for an agent that has no git, Node or Vite.",
+  "type": "module",
+  "scripts": {
+    "start": "../../node_modules/.bin/tsx server.ts"
+  }
+}

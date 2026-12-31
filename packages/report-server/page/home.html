@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <title>Custom reports</title>
+    <link rel="alternate" type="text/markdown" href="/agent.md" />
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        color: #172b4d;
+        max-width: 620px;
+        margin: 64px auto;
+        padding: 0 20px;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      blockquote {
+        margin: 16px 0;
+        padding: 12px 16px;
+        background: #f1f2f4;
+        border-radius: 6px;
+      }
+      small {
+        color: #626f86;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Make a Jira report with your agent</h1>
+    <p>
+      Open an agent that can run commands on your computer, such as Claude Desktop’s Code tab, and say what you want:
+    </p>
+    <blockquote>Go to {{ORIGIN}} and get me started with a report that shows epics behind schedule.</blockquote>
+    <p>It will give you a link to your report. Keep that open and ask for changes.</p>
+    <small>Agents: your instructions are at <a href="/agent.md">{{ORIGIN}}/agent.md</a>.</small>
+  </body>
+</html>
