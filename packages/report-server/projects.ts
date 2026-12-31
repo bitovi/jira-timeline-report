@@ -15,8 +15,9 @@ import { buildReport } from '../report-sdk/src/build';
 import { formatResult, type CheckResult } from '../report-sdk/src/check';
 import { loadProject, type JiraEnv, type Project, type ReportConfig } from '../report-sdk/src/project';
 import { publish } from '../report-sdk/src/publish';
+import { typeErrors } from './typecheck';
 
-const DATA = fileURLToPath(new URL('./.data/projects', import.meta.url));
+const DATA = resolve(process.env.REPORT_SERVER_DATA ?? fileURLToPath(new URL('./.data', import.meta.url)), 'projects');
 const TEMPLATE = fileURLToPath(new URL('../report-sdk/template', import.meta.url));
 const ENTRY = 'src/report.ts';
 
@@ -153,6 +154,8 @@ export const saveSource = (id: string, source: string): Promise<UploadResult> =>
     const project = getProject(id);
     if (!source.trim()) throw new RequestError(400, 'The upload is empty. Use --data-binary @report.ts');
     await assertNoImports(source);
+    const errors = typeErrors(source);
+    if (errors.length) return { ok: false, text: errors.join('\n') };
 
     const scratch = resolve(project.dir, 'scratch');
     try {
@@ -168,21 +171,26 @@ export const saveSource = (id: string, source: string): Promise<UploadResult> =>
     }
   });
 
-/** A person has opened this report's preview with their Jira access. Until then its key can't publish. */
+/** A person agreed that this report may use their Jira access. Until then it gets no live data and can't publish. */
 export const markConnected = (id: string) => writeFileSync(resolve(getProject(id).dir, '.connected'), '');
+export const isConnected = (id: string) => existsSync(resolve(getProject(id).dir, '.connected'));
 
 /** Publishes the saved version, the one the preview shows, with the server's Jira access. */
 export const publishSaved = (id: string, env: JiraEnv, space: ReportConfig['space']) =>
   inTurn(async () => {
     const project = getProject(id);
-    if (!existsSync(resolve(project.dir, '.connected'))) {
+    if (!isConnected(id)) {
       throw new RequestError(
         409,
-        'Not published: Jira is not connected for this report. Ask the user to open the preview and select "Show my Jira data", then try again.',
+        'Not published: Jira is not connected for this report. Ask the user to open the preview and select "Use my Jira access", then try again.',
       );
     }
     return publish({ ...project, env, config: { ...project.config, space } });
   });
 
+/** Names one version of the code, so an error is never blamed on a newer one. */
+export const versionOf = (id: string) => hash(readSource(id)).toString('hex').slice(0, 12);
+
 /** The saved version, for the preview. */
-export const buildSaved = (id: string) => inTurn(() => buildReport(getProject(id)));
+export const buildSaved = (id: string) =>
+  inTurn(async () => ({ version: versionOf(id), ...(await buildReport(getProject(id))) }));

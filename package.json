@@ -24,7 +24,7 @@
     "test:e2e": "playwright test",
     "test:e2e:watch": "playwright test --ui",
     "test:sandbox": "playwright test --config playwright.sandbox.config.ts",
-    "typecheck": "tsc && tsc -p packages/report-sdk/tsconfig.json",
+    "typecheck": "tsc && tsc -p packages/report-sdk/tsconfig.json && tsc -p packages/report-server/tsconfig.json",
     "prepare": "husky || true",
     "create:atlassian-connect": "tsx ./scripts/atlassian-connect/index.ts",
     "storybook": "storybook dev -p 6006",

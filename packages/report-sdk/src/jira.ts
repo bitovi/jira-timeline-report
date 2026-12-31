@@ -4,6 +4,8 @@
  * Issues come from the app's own loader (`createJiraHelpers`), so a report sees the same display-name fields here as
  * in production. Saved reports are written by the app's own Reports-space backend.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import createJiraHelpers from '../../../src/jira-oidc-helpers/index';
 import { CORE_FIELDS } from '../../../src/stateful-data/core-fields';
 import type { AllTeamData } from '../../../src/report-sdk/types';
@@ -120,6 +122,23 @@ export interface LoadedIssues {
   fields: string[];
 }
 
+/**
+ * The loader logs every changelog page. Only its own calls are silenced: in report-server other work, and other loads,
+ * run at the same time, so replacing `console.log` for the length of a load would lose their lines, or all later ones.
+ */
+const silenced = new AsyncLocalStorage<true>();
+let logPatched = false;
+function withoutLogs<T>(task: () => Promise<T>): Promise<T> {
+  if (!logPatched) {
+    logPatched = true;
+    const log = console.log;
+    console.log = (...args: unknown[]) => {
+      if (!silenced.getStore()) log(...args);
+    };
+  }
+  return silenced.run(true, task);
+}
+
 /** The report's issues, loaded the way the app's Sources panel loads them. */
 export async function loadIssues(
   connection: JiraConnection,
@@ -137,17 +156,13 @@ export async function loadIssues(
   const load = config.loadChildren
     ? jira.fetchAllJiraIssuesAndDeepChildrenWithJQLAndFetchAllChangelogUsingNamedFields
     : jira.fetchAllJiraIssuesWithJQLAndFetchAllChangelogUsingNamedFields;
-  const quiet = console.log;
-  console.log = () => {}; // the loader logs every changelog page
-  try {
+  return withoutLogs(async () => {
     const issues = (await load(request, () => {})) as unknown[];
     const serverInfo = (await connection.jira.getServerInfo().catch(() => undefined)) as
       | { baseUrl?: string }
       | undefined;
     return { issues, baseUrl: serverInfo?.baseUrl ?? connection.siteUrl, fields };
-  } finally {
-    console.log = quiet;
-  }
+  });
 }
 
 /**

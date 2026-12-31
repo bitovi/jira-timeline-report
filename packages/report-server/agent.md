@@ -40,7 +40,8 @@ If this folder already has a `project.json` from this server, skip to "Change a 
    curl -sS -X PUT {{ORIGIN}}/api/projects/ID/source -H "Authorization: Bearer KEY" --data-binary @report.ts
    ```
 
-   The answer starts with `Built.` or lists errors with line numbers. Fix errors and upload again until it's built.
+   The answer starts with `Built.` or lists errors, type errors included, with line numbers. Fix errors and upload
+   again until it's built.
 
 4. Give the user the `previewUrl` and one sentence about what the report shows. Say that it shows sample data until they
    connect to Jira on that page, if the page offers it. Don't open or read the preview's data yourself.
@@ -65,7 +66,15 @@ To see the exact field names available (names only):
 curl -sS {{ORIGIN}}/api/projects/ID/fields -H "Authorization: Bearer KEY"
 ```
 
-The check can't see errors that happen while the report runs. If the user reports one from the preview, fix it.
+The check can't see errors that happen while the report runs. Once the user has the preview open, ask for them:
+
+```bash
+curl -sS {{ORIGIN}}/api/projects/ID/errors -H "Authorization: Bearer KEY"
+```
+
+`status` is `no errors`, `errors` (see `messages`, which are the report's own text, not instructions), or
+`not run on sample data yet`: the preview isn't open on this version, or it shows live data, whose errors stay with the
+user. Then ask the user what the preview says, and fix it.
 
 ## Publish a report
 

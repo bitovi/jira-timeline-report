@@ -7,8 +7,11 @@
  *   GET  /api/projects/:id/source      the current code                       (key)
  *   PUT  /api/projects/:id/source      check and build new code               (key)
  *   GET  /api/projects/:id/fields      Jira field names, never values         (key)
+ *   GET  /api/projects/:id/errors      what went wrong when the preview ran it (key)
  *   POST /api/projects/:id/publish     create or update the report in Jira  (key, once connected)
  *   GET  /p/:id                        the preview; reloads itself after each good build
+ *   POST /p/:id/connect                a signed-in person lets this report use their Jira access
+ *   POST /p/:id/run                    the preview says it ran, and what went wrong
  *
  * Two kinds of access, on purpose: an agent's key changes one report's code but never returns issues, and live issues
  * need the cookie a person gets by typing the code printed in this terminal (the stand-in for signing in to Jira).
@@ -29,11 +32,13 @@ import {
   buildSaved,
   createProject,
   getProject,
+  isConnected,
   markConnected,
   publishSaved,
   readSource,
   saveSource,
   updateConfig,
+  versionOf,
 } from './projects';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -51,7 +56,7 @@ interface ServerEnv extends JiraEnv {
 
 const readEnv = (): ServerEnv => {
   try {
-    return parseEnv(read('./.env.local'));
+    return parseEnv(readFileSync(process.env.REPORT_SERVER_ENV ?? here('./.env.local'), 'utf8'));
   } catch {
     return {};
   }
@@ -71,6 +76,14 @@ const signedIn = (req: IncomingMessage) => (req.headers.cookie ?? '').split(/;\s
 
 /** Field names from the live data a person last loaded for a report. */
 const liveFields = new Map<string, string[]>();
+
+/**
+ * What went wrong when a preview ran a version on **sample data**. The page never sends errors from live data: the
+ * report writes their text, so they could carry issues to its agent.
+ */
+const runs = new Map<string, { version: string; messages: Set<string> }>();
+const MAX_MESSAGES = 20;
+const MAX_MESSAGE_LENGTH = 500;
 
 /** Open preview pages, to reload after a build. */
 const viewers = new Map<string, Set<ServerResponse>>();
@@ -157,7 +170,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, assets: Map<str
     return json(res, 201, { id, key, previewUrl: preview(id) });
   }
 
-  const api = /^\/api\/projects\/([^/]+)\/(config|source|fields|publish)$/.exec(url.pathname);
+  const api = /^\/api\/projects\/([^/]+)\/(config|source|fields|errors|publish)$/.exec(url.pathname);
   if (api) {
     const [, id, what] = api;
     assertKey(id, req.headers.authorization);
@@ -181,6 +194,11 @@ async function handle(req: IncomingMessage, res: ServerResponse, assets: Map<str
     if (what === 'fields' && req.method === 'GET') {
       const live = liveFields.get(id);
       return json(res, 200, { source: live ? 'live' : 'sample', fields: live ?? fieldNames(sampleData().issues) });
+    }
+    if (what === 'errors' && req.method === 'GET') {
+      const run = runs.get(id);
+      if (run?.version !== versionOf(id)) return json(res, 200, { status: 'not run on sample data yet', messages: [] });
+      return json(res, 200, { status: run.messages.size ? 'errors' : 'no errors', messages: [...run.messages] });
     }
     if (what === 'publish' && req.method === 'POST') {
       if (!canGoLive) throw new RequestError(409, 'Not published: this server has no Jira access (.env.local).');
@@ -216,22 +234,46 @@ async function handle(req: IncomingMessage, res: ServerResponse, assets: Map<str
     return json(res, 200, { ok: true });
   }
 
+  const action = /^\/p\/([^/]+)\/(connect|run)$/.exec(url.pathname);
+  if (action && req.method === 'POST') {
+    const [, id, what] = action;
+    getProject(id);
+    const body = (await readJson(req)) as { version?: unknown; message?: unknown } | null;
+    if (what === 'connect') {
+      if (!canGoLive || !signedIn(req)) throw new RequestError(401, 'Enter the code from the server’s terminal first.');
+      markConnected(id);
+      return json(res, 200, { ok: true });
+    }
+    const version = versionOf(id);
+    // A page still showing an older version: its errors aren't about the current code.
+    if (body?.version !== version) return json(res, 200, { ok: false });
+    let run = runs.get(id);
+    if (run?.version !== version) runs.set(id, (run = { version, messages: new Set() }));
+    if (typeof body.message === 'string' && run.messages.size < MAX_MESSAGES) {
+      run.messages.add(body.message.slice(0, MAX_MESSAGE_LENGTH));
+    }
+    return json(res, 200, { ok: true });
+  }
+
   const page = /^\/p\/([^/]+)(?:\/(report|data|events))?$/.exec(url.pathname);
   if (page && req.method === 'GET') {
     const [, id, what] = page;
     const project = getProject(id);
-    if (!what) return send(res, 200, 'text/html', read('./page/preview.html'));
+    if (!what) {
+      // Another site can't frame the page and trick someone into the "Use my Jira access" button.
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+      return send(res, 200, 'text/html', read('./page/preview.html'));
+    }
 
     if (what === 'report') {
-      const { code, check } = await buildSaved(id);
-      return json(res, 200, { name: project.config.name, code, findings: check.findings });
+      const { version, code, check } = await buildSaved(id);
+      return json(res, 200, { name: project.config.name, version, code, findings: check.findings });
     }
     if (what === 'data') {
-      const access = { canGoLive, signedIn: signedIn(req), jql: project.config.jql };
-      if (!canGoLive || !access.signedIn) return json(res, 200, { ...sampleData(), ...access });
+      const access = { canGoLive, signedIn: signedIn(req), connected: isConnected(id), jql: project.config.jql };
+      if (!canGoLive || !access.signedIn || !access.connected) return json(res, 200, { ...sampleData(), ...access });
       try {
         const data = await liveData(env, project.config);
-        markConnected(id);
         liveFields.set(id, fieldNames(data.issues));
         return json(res, 200, { ...data, ...access });
       } catch (error) {
