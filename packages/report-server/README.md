@@ -23,7 +23,8 @@ by itself. To carry on later, open the same folder: `project.json` in it holds t
 ## Real Jira data
 
 1. `cp .env.example .env.local`, fill it in and restart. A scoped token needs `read:jira-work`.
-2. In the preview, type the six-digit code from the server's terminal and select **Show my Jira data**.
+2. In the preview, type the six-digit code from the server's terminal and select **Sign in**.
+3. Select **Use my Jira access**, once per report. Until then it shows sample data and its agent can't publish.
 
 The code stands in for signing in to Jira. Everyone who has it sees data as the token's owner. The report's `jql` then
 decides which issues load.
@@ -33,14 +34,15 @@ decides which issues load.
 Tell your agent "publish it". The server creates or updates the saved report in the site's Reports space and attaches
 `report.html` and `report.zip`, with report-sdk's own publish code, as the token's owner.
 
-- The token needs `write:jira-work`, and the report's preview must have shown your live Jira data at least once.
+- The token needs `write:jira-work`, and you must have selected **Use my Jira access** in the report's preview.
 - If it can't find the Reports space, set `REPORTS_PROJECT` and `REPORTS_ISSUE_TYPE` in `.env.local` and restart.
 - An agent's key can publish only its own report, and can't choose where.
 
 ## What an agent can and can't do
 
 - With a report's key: read and replace its code, change its name, JQL and fields, list field
-  **names**, and publish it once you've connected Jira.
+  **names**, read the errors it gave on sample data, and publish it once you've agreed to that in the preview.
+- It never gets errors from live data: the report writes their text, so they could contain issues.
 - It can't get live issues from the server without your code. On one machine it could still read `.env.local` or the
   terminal, so for a real test run the agent on another machine or in a VM, through an SSH tunnel:
   `ssh -N -L 5180:localhost:5180 <this machine>`.
@@ -52,6 +54,11 @@ Tell your agent "publish it". The server creates or updates the saved report in 
 Jira OAuth, user accounts, rate limits, expiry and build containers. **Don't expose it to a network**:
 it answers only on localhost for that reason. Reports are kept in `.data/`; delete that folder to clear them.
 
+## Tests
+
+`npx vitest run packages/report-server` in the checkout runs the real server on a free port. `REPORT_SERVER_DATA` and
+`REPORT_SERVER_ENV` point it at another data folder and settings file.
+
 ## Files
 
 | File           | What it does                                                 |
@@ -59,5 +66,6 @@ it answers only on localhost for that reason. Reports are kept in `.data/`; dele
 | `agent.md`     | The instructions an agent gets. Change this to steer agents. |
 | `server.ts`    | Routes, the sign-in code and live reload                     |
 | `projects.ts`  | Stores reports, checks keys, checks, builds and publishes    |
+| `typecheck.ts` | Type-checks an upload against the SDK's types                |
 | `jira-data.ts` | Sample or live issues, through report-sdk                    |
 | `page/`        | The home page and the preview                                |

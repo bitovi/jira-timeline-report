@@ -4,6 +4,7 @@ import type { WorkerReportContext, WorkerReportData } from '@app/report-sdk/type
 
 interface Report {
   name: string;
+  version: string;
   code: string;
   findings: { severity: string; message: string; line?: number }[];
 }
@@ -18,6 +19,7 @@ interface Data {
   error?: string;
   canGoLive: boolean;
   signedIn: boolean;
+  connected: boolean;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -37,15 +39,24 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
+const postJson = (url: string, body: unknown) =>
+  getJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+$('connect').addEventListener('click', async () => {
+  $('messages').replaceChildren();
+  try {
+    await postJson(`${base}/connect`, {});
+    location.reload();
+  } catch (error) {
+    show((error as Error).message, 'error');
+  }
+});
+
 $('sign-in').addEventListener('submit', async (event) => {
   event.preventDefault();
   $('messages').replaceChildren();
   try {
-    await getJson('/sign-in', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: $<HTMLInputElement>('code').value.trim() }),
-    });
+    await postJson('/sign-in', { code: $<HTMLInputElement>('code').value.trim() });
     location.reload();
   } catch (error) {
     show((error as Error).message, 'error');
@@ -63,18 +74,31 @@ async function start() {
       ? `${data.issues.length} issues from ${data.site} · ${data.jql}`
       : `Sample data (${data.issues.length} issues)`;
   $('sign-in').hidden = !data.canGoLive || data.signedIn;
+  $('ask').hidden = !data.canGoLive || !data.signedIn || data.connected;
   if (data.error) show(`Couldn't load your Jira data, so this is sample data: ${data.error}`, 'error');
   if (data.note) show(data.note);
   for (const { message, line } of report.findings) show(`${line ? `Line ${line}: ` : ''}${message}`);
 
+  // Only on sample data: the report writes the text of its errors, so on live data it could send issues to its agent.
+  const tellAgent = (message?: string) => {
+    if (data.source === 'sample') postJson(`${base}/run`, { version: report.version, message }).catch(() => {});
+  };
+
   const frame = mountWorkerFrame($('report'), {
     code: report.code,
     frameUrl: '/report-frame.html',
-    onError: (error) => show(`The report stopped with an error. Tell your agent: ${error.message}`, 'error'),
-    onWarn: (text) => show(`Not shown: ${text}`),
+    onError: (error) => {
+      show(`The report stopped with an error. Tell your agent: ${error.message}`, 'error');
+      tellAgent(error.message);
+    },
+    onWarn: (text) => {
+      show(`Not shown: ${text}`);
+      tellAgent(`Not shown: ${text}`);
+    },
     onOpen: (url) => window.open(url, '_blank', 'noopener,noreferrer'),
   });
   frame.sendIssues(data.issues, data.context, data.data);
+  tellAgent();
 }
 
 start().catch((error) => show(error.message, 'error'));

@@ -4,6 +4,7 @@ node_modules/
 .env.local
 !/playwright/.env*
 !/packages/report-sdk/template/.env.local.example
+!/packages/report-server/.env.example
 .env.mis
 .DS_Store
 

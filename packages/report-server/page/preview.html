@@ -80,9 +80,14 @@
           autocomplete="off"
           required
         />
-        <button>Show my Jira data</button>
+        <button>Sign in</button>
       </form>
     </header>
+    <div id="ask" class="message" hidden>
+      This is sample data. If this report uses your Jira access, it will show your issues here, and the agent that made
+      it will be able to publish it to Jira with that access, now and later.
+      <button id="connect" type="button">Use my Jira access</button>
+    </div>
     <div id="messages" aria-live="polite"></div>
     <main><div id="report"></div></main>
     <script src="/page.js"></script>
