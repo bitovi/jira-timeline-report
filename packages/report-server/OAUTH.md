@@ -62,7 +62,8 @@ JIRA_SCOPE="read:jira-work write:jira-work offline_access"
 ```
 
 These identify our OAuth app, not a person. The callback must match the one registered on the OAuth app. The shared dev
-app's is the one above, so to reuse that app, run `PORT=5173 npm start` while the main app's dev server is stopped.
+app's is the one above, so to reuse that app, run `PORT=5173 npm start` while the main app's dev server is stopped. If it
+isn't, macOS lets both start without an error, and `localhost:5173` reaches this server.
 
 ## Routes to add
 
@@ -74,21 +75,26 @@ app's is the one above, so to reuse that app, run `PORT=5173 npm start` while th
 | `POST /p/ID/claim`         | After the user confirms, makes them the report's owner                            |
 | `POST /auth/disconnect`    | Deletes the user's tokens; their reports go back to sample data and can't publish |
 
-Remove `POST /sign-in`, the six-digit code and the `.connected` file.
+Remove `POST /sign-in`, the six-digit code and the `.connected` file. `POST /p/ID/connect` and its confirmation in the
+preview are already there and can become `claim`.
 
 ## Code to change
 
 - **`report-sdk/src/jira.ts`**: `connectJira()` supports only email + API token. Add a version that takes an access
   token, `cloudId` and site URL, and returns the same `JiraConnection`. Everything after the sign-in part can be shared.
+  Pass a `getAccessToken()` function, not the token itself: connections are kept and reused, so a fixed token would stop
+  working when it expires.
 - **`report-sdk/src/publish.ts`**: `publish()` calls `connectJira(project.env)` itself. Let the caller pass a connection.
   Its `assertSameSite` check uses `env.JIRA_SITE`, so give that check the connected site instead.
 - **`jira-data.ts`**: `connection` is one shared variable for the whole server. **It must become per user**, or one
   person's data will be shown to another.
 - **`projects.ts`**: store each report's owner and site; `publishSaved()` uses the owner's connection.
+- **`REPORTS_PROJECT` and `REPORTS_ISSUE_TYPE`** are one setting for the whole server, so they must become per site. A site
+  that only uses the Forge app always needs them: OAuth can't read its Reports space setting.
 - **`server.ts`**: the routes above, one session per browser, and `canGoLive` / `signedIn` per user. The publish link is
   built from `JIRA_SITE`; use the connected site.
 - **`page/`**: Connect, site picker, confirmation and Disconnect in the header.
-- **`agent.md`**: tell agents what to do if publishing says to reconnect. The "Show my Jira data" wording is in
+- **`agent.md`**: tell agents what to do if publishing says to reconnect. The "Use my Jira access" wording is in
   `projects.ts` (the 409 message) and `page/preview.html`.
 
 ## Rules to keep
@@ -100,6 +106,8 @@ Remove `POST /sign-in`, the six-digit code and the `.connected` file.
 - **Ask before linking a report to a user.** Otherwise someone could create a report, send its link to a colleague who
   connects, then publish as them with the key. Show the report's name and say that its agent will be able to publish as
   them.
+- **One owner per report.** Refuse a claim on a report someone else owns: its `reportId` points at their published copy.
+- **One host name.** The server also answers on `127.0.0.1`, but a cookie set there isn't sent to a callback on `localhost`.
 - **Check `state`** on the callback: random, tied to the session, used once.
 - **Session cookie: `HttpOnly` and `SameSite=Lax`**, plus `Secure` once on HTTPS. Today's cookie is `Strict`, which
   browsers don't send when Atlassian redirects back, so the callback would find no session.
@@ -107,6 +115,7 @@ Remove `POST /sign-in`, the six-digit code and the `.connected` file.
   one before using the access token. Refresh shortly before `expires_in` runs out.
 - **If a refresh fails**, delete the tokens and show **Connect Jira** again. Publishing returns 409 with a message
   telling the agent to ask the user to reconnect. Atlassian ends unused connections after 90 days by default.
+  Delete them only on `403 invalid_grant`; after a network error or a 5xx, keep them and try again.
 
 **Don't copy the main app's login as is.** `src/jira-oidc-helpers/auth.ts` keeps tokens in the browser's `localStorage`
 and uses `state` to carry the page's query string, not as a security check. `fetchTokenWithAccessCode` in
@@ -118,7 +127,7 @@ and uses `state` to carry the page's query string, not as a security check. `fet
    target site does, an admin has to approve ours. Check this before building.
 2. **Which OAuth app?** The shared dev app is fine locally. Hosting needs its own app or callback, and sharing turned on
    under Distribution, because new apps are private. Users see a warning until Atlassian approves the app.
-3. **How do we identify a user?** With `read:jira-user`, the Jira account ID from `/myself` can be the owner, and it
+3. **How do we identify a user?** `/myself` needs `read:jira-user`. With it, the Jira account ID can be the owner, and it
    survives restarts. Without it, ownership lasts only as long as the browser session.
 
 ## Done when
@@ -135,3 +144,61 @@ and uses `state` to carry the page's query string, not as a security check. `fet
 
 - [Atlassian: OAuth 2.0 (3LO) apps](https://developer.atlassian.com/cloud/jira/platform/oauth-2-3lo-apps/)
 - [Atlassian: admin control for user-installed OAuth apps](https://community.atlassian.com/forums/discussion/1966912/introducing-a-new-control-for-end-user-oauth-2-0-3lo-app-installs)
+
+---
+
+## Appendix: research notes (Mike, 31 Dec 2026)
+
+Nothing here is decided. These are findings, options and questions to use or ignore.
+
+### Reusing the main app's OAuth app, under `statusreports.bitovi.com/server/`
+
+This works as long as we ask for exactly the scopes that app asks for now. Then nobody approves anything new, and sites
+that already allow it keep working. Things to know:
+
+- **Same origin as the main app.** Its access and refresh tokens are in `localStorage`, so any script injection in a page
+  under `/server/` could read them. Reports themselves can't: they run in the sandboxed frame. A subdomain would avoid
+  this.
+- **Scopes must stay the same.** Atlassian keeps one grant per app and user, and a new grant's scopes replace the old
+  ones. Adding `read:jira-user` means adding it for the main app too, as spec/041 phase 2 plans. Until then, `/myself`
+  isn't available and an owner lasts as long as the session (question 3 above).
+- **One callback.** An app appears to allow only one ([ECO-716](https://jira.atlassian.com/browse/ECO-716)), and it's the
+  main app's callback page. That page exchanges any code it gets and saves the tokens in `localStorage`. It would have to
+  recognise our `state` first and pass the code on to `/server/`.
+- **To test: refresh tokens.** Atlassian doesn't say whether signing in here ends the main app's refresh token, or the
+  other way round. Connect both, refresh both, and see. Revoking access certainly ends both.
+- **Several sites are likely.** A token can cover every site the user approved before, so the site picker is needed.
+- **Shared quota:** 65,000 points an hour by default, across all customers of the app
+  ([rate limits](https://developer.atlassian.com/cloud/jira/platform/rate-limiting/)).
+- **Hosting:** the domain is static files on S3 behind a CDN, so `/server/*` needs its own route to a server, added where
+  the static-site deploy won't undo it. The server's own URLs (`/p/`, `/api/`, `/page.js`, `/report-frame.html`,
+  `ORIGIN`, the `Host` check) all assume the root of localhost, and the cookie should get `Path=/server/`.
+
+**The alternative, a new OAuth app:** separate grants, quota and callback, and it can opt in to tokens limited to the site
+the user picks ([June 2026](https://developer.atlassian.com/cloud/oauth/changelog/)). The cost: users approve it again,
+see a warning until Atlassian reviews it, and admins who block user-installed apps have to allow it. Switching later
+means everyone reconnects, but no code changes beyond settings.
+
+### Where the Jira work could happen
+
+- **A. On this server**, as planned above. Live preview, and the agent can publish by itself. It would be the first time
+  issues and stored Jira tokens pass through a Bitovi server; today's sign-in server only exchanges tokens.
+- **B. In the browser**, like the main app: the server only builds. Under the same origin the preview could even use the
+  main app's sign-in, with no new login. Publishing would need a click in the preview.
+- **C. Sample data only here**, with live data in the Forge or web app, by attaching the downloaded `report.html`. No
+  OAuth at all, but a manual step for each version.
+
+This server replaces how reports are made. Published ones are still opened in the Forge or web app.
+
+### Before clients use it
+
+- It runs builds of uploaded code, so hosted it needs isolated builds, limits on uploads and new reports, and expiry.
+- Atlassian requires the client secret and documents no PKCE, so clients can't run it themselves with our OAuth app.
+- Memory-only tokens disconnect everyone on each deploy, and rule out a second instance.
+
+### Questions
+
+1. May clients' issues and tokens pass through our server? This decides between A, B and C.
+2. Do any clients' admins block user-installed apps? Users then see "App is blocked by an admin". We found no way to allow
+   a single app.
+3. How did Atlassian's review and client approval go for the main app's OAuth app?
