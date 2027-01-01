@@ -123,7 +123,7 @@ export interface LoadedIssues {
 }
 
 /**
- * The loader logs every changelog page. Only its own calls are silenced: in report-server other work, and other loads,
+ * The loader logs every changelog page. Only its own calls are silenced: other work, and other loads, can
  * run at the same time, so replacing `console.log` for the length of a load would lose their lines, or all later ones.
  */
 const silenced = new AsyncLocalStorage<true>();

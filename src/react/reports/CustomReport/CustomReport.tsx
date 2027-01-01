@@ -35,6 +35,8 @@ export interface CustomReportProps {
   compareToObs?: CanObservable<number | undefined>;
   /** For the context's `baseUrl`. */
   serverInfoPromise?: Promise<{ baseUrl: string }>;
+  /** A draft's code from a local report file (`?draft=1`), run instead of a saved report's `report.html`. */
+  draftCode?: string;
 }
 
 const NONE = (value as any).with(undefined) as CanObservable<undefined>;
@@ -114,11 +116,15 @@ const useReportData = (
  * the app's rollup of them, and the settings as its context, again whenever any of them changes.
  */
 export const CustomReport: FC<CustomReportProps> = (props) => {
-  const { rawIssuesRequestDataObs, savedReportIdObs } = props;
+  const { rawIssuesRequestDataObs, savedReportIdObs, draftCode } = props;
   const reportId = useCanObservable(savedReportIdObs);
   const issues = useRawIssues(useCanObservable(rawIssuesRequestDataObs));
   const context = useReportContext(props);
   const data = useReportData(props, issues, context);
+
+  if (draftCode !== undefined) {
+    return <WorkerReport code={draftCode} issues={issues} context={context} data={data} />;
+  }
 
   if (!reportId) {
     return (

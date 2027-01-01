@@ -83,6 +83,21 @@ export function fetchAttachmentContent(config: Config) {
   };
 }
 
+/** Attaches a file to an issue as the signed-in user. Jira keeps the name, even if another attachment has it. */
+export function uploadJiraAttachment(config: Config) {
+  return async (issueKey: string, filename: string, content: Blob): Promise<JiraAttachment[]> => {
+    const body = new FormData();
+    body.append('file', content, filename);
+
+    return config.requestHelper(`/api/3/issue/${encodeURIComponent(issueKey)}/attachments`, {
+      method: 'POST',
+      // Jira refuses uploads from a browser without it.
+      headers: { Accept: 'application/json', 'X-Atlassian-Token': 'no-check' },
+      body,
+    }) as unknown as Promise<JiraAttachment[]>;
+  };
+}
+
 /** One comment as the comment endpoint returns it. `body` is an ADF document. */
 export interface JiraComment {
   id?: string;

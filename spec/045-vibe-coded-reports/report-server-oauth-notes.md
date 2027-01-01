@@ -1,5 +1,8 @@
 # Jira OAuth for report-server
 
+> **Historical.** report-server was a local prototype and has been removed; [report-kit](../../packages/report-kit/README.md)
+> replaces it and uses the web app's sign-in. Kept for the Atlassian research, mostly in the appendix.
+
 **Status: planned, not built.** Today the server uses one person's API token from `.env.local`, unlocked in the preview
 with a six-digit code. Everyone who enters the code sees and publishes as that person. This describes the replacement:
 each user connects their own Jira account, and the server acts as them.

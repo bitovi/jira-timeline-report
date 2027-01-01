@@ -1,4 +1,0 @@
-{
-  "extends": "../report-sdk/tsconfig.json",
-  "include": ["*.ts", "page/**/*.ts", "../../src/vite-env.d.ts", "../../src/decs.d.ts"]
-}

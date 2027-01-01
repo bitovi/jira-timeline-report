@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script type="application/json" id="report-manifest">
+  { "bridge": "2", "render": "worker" }
+</script>
+
+<!-- "id": a new UUID for each report. Publishing the same id again updates that report. -->
+<script type="application/json" id="report-config">
+  {
+    "id": "REPLACE-WITH-A-NEW-UUID",
+    "name": "Epics behind schedule",
+    "jql": "issuetype = Epic AND statusCategory != Done",
+    "loadChildren": false,
+    "fields": []
+  }
+</script>
+
+<!-- The report. Plain JavaScript, no imports. -->
+<script type="text/plain" id="report-worker">
+  const { root, onIssues } = reportSdk.connectReport();
+
+  const escape = (text) =>
+    String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+  onIssues((issues, context, data) => {
+    const behind = data.rolledUp.filter((item) => item.type === 'Epic' && item.status === 'behind');
+    root.innerHTML = `
+      <style>
+        h2, table { font-family: system-ui, sans-serif; }
+        th, td { text-align: left; padding: 4px 12px 4px 0; }
+      </style>
+      <h2>${behind.length} epics behind schedule</h2>
+      <table>
+        <tr><th>Key</th><th>Summary</th><th>Due</th></tr>
+        ${behind
+          .map(
+            (item) => `
+              <tr>
+                <td><a href="${context.baseUrl}/browse/${item.key}">${item.key}</a></td>
+                <td>${escape(item.summary)}</td>
+                <td>${item.due ?? 'No date'}</td>
+              </tr>`,
+          )
+          .join('')}
+      </table>`;
+  });
+</script>
+
+<!-- The preview. Leave this line as it is. -->
+<script src="{{ORIGIN}}/report-kit/shell.js"></script>

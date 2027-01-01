@@ -42,6 +42,12 @@ npm run dev                         # http://127.0.0.1:5180
 The template comes with a `CLAUDE.md`, a `building-custom-reports` skill and hooks, so a coding agent such as Claude
 Code follows the same flow and runs the check after every edit. More: [packages/report-sdk](../packages/report-sdk/README.md).
 
+## Without Node or a token: the report kit
+
+One `report.html`, plain JavaScript, no build. It redraws in the browser as you save, then runs on live data in the web
+app, where you publish it with a click. Only from a local `npm run dev` for now:
+[packages/report-kit](../packages/report-kit/README.md).
+
 ## Changing a published report
 
 `report.html` is minified, so don't edit it. Download the newest `report.zip` from the report's work item, then, in a

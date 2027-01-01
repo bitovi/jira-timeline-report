@@ -35,6 +35,8 @@ import { ReportHomeContainer } from '../ReportHome';
 import ReportFooter, { reportNeedsFooterClearance } from '../ReportFooter/ReportFooter';
 import PrintHeader from '../PrintHeader';
 
+import DraftReportBar from '../reports/CustomReport/draft/DraftReportBarWrapper';
+import { isDraftSearch } from '../../report-sdk/draft/protocol';
 import { reportComponents } from '../reports/shellRegistry';
 import { propsFor } from '../reports/reportProps';
 import { ReportLayoutProvider } from '../services/report-layout';
@@ -301,6 +303,13 @@ export const TimelineReport: FC<TimelineReportProps> = ({
                 onLoginClicked={() => loginComponent.login()}
               />
             </div>
+
+            {/* A custom report being written in a local file. Outside the report area, which is empty until the issues load. */}
+            {isDraftSearch(urlSearch ?? '') && (
+              <div id="draft-report" className="app-chrome-hidden">
+                <DraftReportBar onLogin={() => loginComponent.login()} />
+              </div>
+            )}
 
             <div id="saved-reports" className="py-4">
               <SavedReports

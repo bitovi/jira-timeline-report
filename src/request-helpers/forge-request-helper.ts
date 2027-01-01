@@ -7,7 +7,7 @@ import type { RequestHelperResponse } from '../shared/types';
 
 type RequestOptions = {
   method?: string;
-  body?: string;
+  body?: string | FormData;
   headers?: Record<string, string>;
   responseType?: 'json' | 'text';
 };
@@ -47,7 +47,7 @@ export function getForgeRequestHelper(): RequestHelper {
   return <TValues = any[], TIssues = unknown>(urlFragment: string, options: RequestOptions = {}) => {
     const headers: Record<string, string> = {
       Accept: options.responseType === 'text' ? '*/*' : 'application/json',
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(typeof options.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
     };
 

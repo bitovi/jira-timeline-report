@@ -100,7 +100,8 @@ export type RequestHelper = <TValues = any[], TIssues = OidcJiraIssue[] | JiraIs
   urlFragment: string,
   options?: {
     method?: string;
-    body?: string;
+    /** `FormData` for uploads: leave out `Content-Type`, so the browser adds the boundary. */
+    body?: string | FormData;
     headers?: Record<string, string>;
     /** `'text'` resolves with the body as a string instead of parsed JSON (e.g. attachment content). */
     responseType?: 'json' | 'text';

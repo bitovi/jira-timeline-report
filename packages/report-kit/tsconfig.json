@@ -1,0 +1,5 @@
+{
+  "extends": "../report-sdk/tsconfig.json",
+  "compilerOptions": { "resolveJsonModule": true },
+  "include": ["*.ts", "../../vite-plugin-report-kit.ts", "../../src/vite-env.d.ts", "../../src/decs.d.ts"]
+}
